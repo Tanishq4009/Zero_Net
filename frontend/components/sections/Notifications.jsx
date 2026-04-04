@@ -1,0 +1,267 @@
+import React, { useState, useEffect } from "react";
+import { Loader2 } from "lucide-react";
+
+const Notifications = () => {
+  const [notifType, setNotifType] = useState("announcement");
+  const [title, setTitle] = useState("");
+  const [message, setMessage] = useState("");
+  const [targetClass, setTargetClass] = useState("ALL");
+  const [classes, setClasses] = useState([]);
+  const [history, setHistory] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSending, setIsSending] = useState(false);
+
+  const fetchData = async () => {
+    try {
+      const token = localStorage.getItem("zeronet_token");
+      const headers = { Authorization: `Bearer ${token}` };
+
+      const [classesRes, notifsRes] = await Promise.all([
+        fetch(`${import.meta.env.VITE_API_URL}/api/content/classes`, {
+          headers,
+        }),
+        fetch(`${import.meta.env.VITE_API_URL}/api/content/notifications`, {
+          headers,
+        }),
+      ]);
+
+      const classesData = await classesRes.json();
+      const notifsData = await notifsRes.json();
+
+      if (classesData.success) setClasses(classesData.data);
+      if (notifsData.success) setHistory(notifsData.data);
+    } catch (error) {
+      console.error("Failed to fetch data", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setIsSending(true);
+
+    try {
+      const token = localStorage.getItem("zeronet_token");
+      const response = await fetch(
+        `${import.meta.env.VITE_API_URL}/api/content/notification`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            title,
+            message,
+            type: notifType,
+            targetClassId: targetClass,
+          }),
+        },
+      );
+
+      const result = await response.json();
+
+      if (result.success) {
+        setTitle("");
+        setMessage("");
+        setNotifType("announcement");
+        setTargetClass("ALL");
+        fetchData();
+      } else {
+        alert(result.error);
+      }
+    } catch {
+      alert("Failed to send notification.");
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  const formatDate = (dateString) => {
+    const date = new Date(dateString);
+    return date.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  };
+
+  if (isLoading)
+    return (
+      <div className="flex justify-center items-center h-64">
+        <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
+      </div>
+    );
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 fade-in">
+      <div className="bg-slate-800 rounded-2xl p-6 border border-slate-700">
+        <h3 className="text-lg font-semibold text-white mb-4">
+          Send Notification
+        </h3>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-slate-300 mb-2">
+              Target Audience
+            </label>
+            <select
+              value={targetClass}
+              onChange={(e) => setTargetClass(e.target.value)}
+              className="w-full px-4 py-3 bg-slate-700 border border-slate-600 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="ALL">All Users</option>
+              {classes.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-slate-300 mb-2">
+              Notification Type
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <label className="cursor-pointer w-full">
+                <input
+                  type="radio"
+                  value="announcement"
+                  checked={notifType === "announcement"}
+                  onChange={() => setNotifType("announcement")}
+                  className="peer sr-only"
+                />
+                <div className="px-3 py-3 sm:py-2 bg-slate-700 border-2 border-slate-600 rounded-lg text-center text-sm peer-checked:border-blue-500 peer-checked:bg-blue-500/10 transition text-slate-300 peer-checked:text-blue-400">
+                  Announcement
+                </div>
+              </label>
+              <label className="cursor-pointer w-full">
+                <input
+                  type="radio"
+                  value="reminder"
+                  checked={notifType === "reminder"}
+                  onChange={() => setNotifType("reminder")}
+                  className="peer sr-only"
+                />
+                <div className="px-3 py-3 sm:py-2 bg-slate-700 border-2 border-slate-600 rounded-lg text-center text-sm peer-checked:border-amber-500 peer-checked:bg-amber-500/10 transition text-slate-300 peer-checked:text-amber-400">
+                  Reminder
+                </div>
+              </label>
+              <label className="cursor-pointer w-full">
+                <input
+                  type="radio"
+                  value="quiz"
+                  checked={notifType === "quiz"}
+                  onChange={() => setNotifType("quiz")}
+                  className="peer sr-only"
+                />
+                <div className="px-3 py-3 sm:py-2 bg-slate-700 border-2 border-slate-600 rounded-lg text-center text-sm peer-checked:border-emerald-500 peer-checked:bg-emerald-500/10 transition text-slate-300 peer-checked:text-emerald-400">
+                  Quiz Alert
+                </div>
+              </label>
+            </div>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-slate-300 mb-2">
+              Title
+            </label>
+            <input
+              required
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className="w-full px-4 py-3 bg-slate-700 border border-slate-600 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              placeholder="e.g. Tomorrow is a Holiday"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-slate-300 mb-2">
+              Message
+            </label>
+            <textarea
+              required
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              className="w-full px-4 py-3 bg-slate-700 border border-slate-600 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-blue-500 h-32 resize-none"
+              placeholder="Enter your message..."
+            ></textarea>
+          </div>
+          <button
+            type="submit"
+            disabled={isSending}
+            className="w-full py-3 px-4 flex justify-center items-center gap-2 bg-linear-to-r from-blue-600 to-blue-700 hover:from-blue-500 text-white font-semibold rounded-xl shadow-lg transition disabled:opacity-70"
+          >
+            {isSending ? (
+              <Loader2 className="w-5 h-5 animate-spin" />
+            ) : (
+              "Send Notification"
+            )}
+          </button>
+        </form>
+      </div>
+
+      <div className="bg-slate-800 rounded-2xl p-6 border border-slate-700 flex flex-col">
+        <h3 className="text-lg font-semibold text-white mb-4">
+          Notification History
+        </h3>
+        <div className="space-y-4 overflow-y-auto pr-2 flex-1 max-h-150">
+          {history.length === 0 ? (
+            <p className="text-slate-400 text-center py-8">
+              No notifications sent yet.
+            </p>
+          ) : (
+            history.map((notif) => {
+              let badgeStyles = "text-blue-400 bg-blue-500/20";
+              let displayType = "Announcement";
+
+              if (notif.type === "reminder") {
+                badgeStyles = "text-amber-400 bg-amber-500/20";
+                displayType = "Reminder";
+              } else if (notif.type === "quiz") {
+                badgeStyles = "text-emerald-400 bg-emerald-500/20";
+                displayType = "Quiz Alert";
+              }
+
+              return (
+                <div
+                  key={notif.id}
+                  className="bg-slate-700/50 rounded-xl p-4 border border-slate-600"
+                >
+                  <div className="flex items-start justify-between mb-2">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`text-xs font-medium px-2 py-1 rounded ${badgeStyles}`}
+                      >
+                        {displayType}
+                      </span>
+                      {notif.targetClass && (
+                        <span className="text-xs font-medium text-slate-300 bg-slate-600 px-2 py-1 rounded">
+                          {notif.targetClass.name}
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-slate-500 text-xs shrink-0">
+                      {formatDate(notif.createdAt)}
+                    </span>
+                  </div>
+                  <h4 className="text-white font-medium mb-1">{notif.title}</h4>
+                  <p className="text-slate-400 text-sm mb-2">{notif.message}</p>
+                  <p className="text-slate-500 text-xs text-right mt-2 border-t border-slate-600/50 pt-2">
+                    Sent by {notif.author?.name}
+                  </p>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default Notifications;
