@@ -13,10 +13,13 @@ class QuizLibraryScreen extends StatefulWidget {
 
 class _QuizLibraryScreenState
     extends State<QuizLibraryScreen> {
-  // Method to fetch all quizzes from DB
+  // Theme Colors
+  final Color bgDark = const Color(0xFF0F172A);
+  final Color surfaceDark = const Color(0xFF1E293B);
+  final Color emeraldGreen = const Color(0xFF10B981);
+
   Future<List<Map<String, dynamic>>> _getQuizzes() async {
     final db = await QuizDatabase.instance.database;
-    // Hum Quizzes ke saath Questions ka count bhi nikal rahe hain
     return await db.rawQuery('''
       SELECT Quizzes.*, COUNT(Questions.id) as q_count 
       FROM Quizzes 
@@ -28,9 +31,9 @@ class _QuizLibraryScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FD),
+      backgroundColor: bgDark,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: bgDark,
         elevation: 0,
         scrolledUnderElevation: 0,
         leadingWidth: 70,
@@ -38,13 +41,17 @@ class _QuizLibraryScreenState
           padding: const EdgeInsets.all(8.0),
           child: Container(
             decoration: BoxDecoration(
-              color: const Color(0xFFF0F4FF),
+              color: surfaceDark,
               borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: emeraldGreen.withOpacity(0.2),
+              ),
             ),
             child: IconButton(
-              icon: const Icon(
-                Icons.arrow_back,
-                color: Color(0xFF2D4990),
+              icon: Icon(
+                Icons.arrow_back_ios_new_rounded,
+                color: emeraldGreen,
+                size: 18,
               ),
               onPressed: () => Navigator.pop(context),
             ),
@@ -53,9 +60,9 @@ class _QuizLibraryScreenState
         title: const Text(
           'Quiz Library',
           style: TextStyle(
-            color: Colors.black,
+            color: Colors.white,
             fontWeight: FontWeight.bold,
-            fontSize: 18,
+            fontSize: 20,
           ),
         ),
         actions: [
@@ -63,20 +70,24 @@ class _QuizLibraryScreenState
             padding: const EdgeInsets.only(right: 16.0),
             child: Container(
               decoration: BoxDecoration(
-                color: const Color(0xFFF0F4FF),
+                color: surfaceDark,
                 borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: emeraldGreen.withOpacity(0.2),
+                ),
               ),
               child: IconButton(
-                icon: const Icon(
-                  Icons.add,
-                  color: Color(0xFF2D4990),
+                icon: Icon(
+                  Icons.add_rounded,
+                  color: emeraldGreen,
+                  size: 24,
                 ),
                 onPressed: () async {
                   await Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (context) =>
                           const CreateQuizScreen(),
-                    ), // ID empty rahega
+                    ),
                   );
                   setState(() {});
                 },
@@ -90,8 +101,10 @@ class _QuizLibraryScreenState
         builder: (context, snapshot) {
           if (snapshot.connectionState ==
               ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(),
+            return Center(
+              child: CircularProgressIndicator(
+                color: emeraldGreen,
+              ),
             );
           }
 
@@ -101,16 +114,17 @@ class _QuizLibraryScreenState
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(
-                    Icons.quiz_outlined,
+                    Icons.inventory_2_outlined,
                     size: 80,
-                    color: Colors.grey.withAlpha(100),
+                    color: Colors.white.withOpacity(0.1),
                   ),
                   const SizedBox(height: 16),
                   const Text(
-                    "No quizzes available yet.",
+                    "Database Empty\nNo quizzes available yet.",
+                    textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 16,
-                      color: Colors.grey,
+                      color: Colors.white38,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -122,7 +136,10 @@ class _QuizLibraryScreenState
           final quizzes = snapshot.data!;
 
           return ListView.builder(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 20,
+              vertical: 24,
+            ),
             itemCount: quizzes.length,
             itemBuilder: (context, index) {
               final quiz = quizzes[index];
@@ -142,10 +159,10 @@ class _QuizLibraryScreenState
                 child: _QuizListItem(
                   title: quiz['title'] ?? 'Untitled Quiz',
                   subtitle:
-                      '${quiz['subject'] ?? 'General'} · Hosted 0 times',
+                      '${quiz['subject'] ?? 'General'} · Secure Module',
                   questions: '${quiz['q_count']} Qs',
-                  badgeColor: const Color(0xFFE8EAF6),
-                  textColor: const Color(0xFF3F51B5),
+                  surfaceColor: surfaceDark,
+                  accentColor: emeraldGreen,
                 ),
               );
             },
@@ -158,14 +175,14 @@ class _QuizLibraryScreenState
 
 class _QuizListItem extends StatelessWidget {
   final String title, subtitle, questions;
-  final Color badgeColor, textColor;
+  final Color surfaceColor, accentColor;
 
   const _QuizListItem({
     required this.title,
     required this.subtitle,
     required this.questions,
-    required this.badgeColor,
-    required this.textColor,
+    required this.surfaceColor,
+    required this.accentColor,
   });
 
   @override
@@ -174,21 +191,37 @@ class _QuizListItem extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        color: surfaceColor,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: Colors.white.withOpacity(0.05),
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withAlpha(
-              10,
-            ), // Increased alpha slightly for visibility
+            color: Colors.black.withOpacity(0.2),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
         ],
       ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
+          // Icon/Badge Style
+          Container(
+            height: 48,
+            width: 48,
+            decoration: BoxDecoration(
+              color: accentColor.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(
+              Icons.assignment_outlined,
+              color: accentColor,
+              size: 24,
+            ),
+          ),
+          const SizedBox(width: 16),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -196,17 +229,17 @@ class _QuizListItem extends StatelessWidget {
                 Text(
                   title,
                   style: const TextStyle(
-                    fontSize: 16,
+                    fontSize: 17,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF1E293B),
+                    color: Colors.white,
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
                 Text(
                   subtitle,
                   style: const TextStyle(
                     fontSize: 13,
-                    color: Colors.grey,
+                    color: Colors.white38,
                   ),
                 ),
               ],
@@ -218,15 +251,19 @@ class _QuizListItem extends StatelessWidget {
               vertical: 6,
             ),
             decoration: BoxDecoration(
-              color: badgeColor,
+              color: accentColor.withOpacity(0.1),
               borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: accentColor.withOpacity(0.2),
+              ),
             ),
             child: Text(
               questions,
               style: TextStyle(
-                color: textColor,
-                fontWeight: FontWeight.bold,
-                fontSize: 12,
+                color: accentColor,
+                fontWeight: FontWeight.w900,
+                fontSize: 11,
+                letterSpacing: 0.5,
               ),
             ),
           ),

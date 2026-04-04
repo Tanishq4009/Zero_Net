@@ -5,27 +5,34 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const Color primaryBlue = Color(0xFF2D4990);
-    const Color lightBlueBg = Color(0xFFF0F4FF);
+    // MATRIX THEME PALETTE
+    const Color bgDark = Color(0xFF0F172A);
+    const Color surfaceDark = Color(0xFF1E293B);
+    const Color emeraldGreen = Color(0xFF10B981);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FD),
+      backgroundColor: bgDark,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: bgDark,
         elevation: 0,
         scrolledUnderElevation: 0,
         leadingWidth: 70,
+        iconTheme: const IconThemeData(color: Colors.white),
         leading: Padding(
           padding: const EdgeInsets.all(8.0),
           child: Container(
             decoration: BoxDecoration(
-              color: lightBlueBg,
+              color: surfaceDark,
               borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: emeraldGreen.withOpacity(0.2),
+              ),
             ),
             child: IconButton(
               icon: const Icon(
-                Icons.arrow_back,
-                color: primaryBlue,
+                Icons.arrow_back_ios_new_rounded,
+                color: emeraldGreen,
+                size: 18,
               ),
               onPressed: () => Navigator.pop(context),
             ),
@@ -34,7 +41,7 @@ class SettingsScreen extends StatelessWidget {
         title: const Text(
           'Settings',
           style: TextStyle(
-            color: Colors.black,
+            color: Colors.white,
             fontWeight: FontWeight.bold,
             fontSize: 18,
           ),
@@ -44,51 +51,78 @@ class SettingsScreen extends StatelessWidget {
         padding: const EdgeInsets.all(24),
         child: Column(
           children: [
-            // PROFILE CARD
+            // PROFILE CARD (Refined Dark Look)
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: surfaceDark,
                 borderRadius: BorderRadius.circular(24),
+                border: Border.all(
+                  color: Colors.white.withOpacity(0.05),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.2),
+                    blurRadius: 15,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
               ),
               child: Row(
                 children: [
                   Container(
-                    width: 60,
-                    height: 60,
+                    width: 65,
+                    height: 65,
                     decoration: BoxDecoration(
-                      color: primaryBlue,
-                      borderRadius: BorderRadius.circular(
-                        16,
+                      gradient: const LinearGradient(
+                        colors: [
+                          emeraldGreen,
+                          Color(0xFF059669),
+                        ],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
                       ),
+                      borderRadius: BorderRadius.circular(
+                        18,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: emeraldGreen.withOpacity(
+                            0.3,
+                          ),
+                          blurRadius: 10,
+                        ),
+                      ],
                     ),
                     alignment: Alignment.center,
                     child: const Text(
-                      'MJ',
+                      'AS', // Ayush Shukla context
                       style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
+                        color: bgDark,
+                        fontSize: 22,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 16),
+                  const SizedBox(width: 18),
                   const Expanded(
                     child: Column(
                       crossAxisAlignment:
                           CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Ms. Johnson',
+                          'Ayush Shukla',
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
-                            fontSize: 18,
+                            fontSize: 20,
+                            color: Colors.white,
                           ),
                         ),
+                        SizedBox(height: 4),
                         Text(
-                          'Teacher · Science Department',
+                          'Teacher · CSE Department',
                           style: TextStyle(
-                            color: Colors.grey,
+                            color: Colors.white38,
                             fontSize: 13,
                           ),
                         ),
@@ -96,57 +130,78 @@ class SettingsScreen extends StatelessWidget {
                     ),
                   ),
                   const Icon(
-                    Icons.chevron_right,
-                    color: Colors.grey,
+                    Icons.verified_user_rounded,
+                    color: emeraldGreen,
+                    size: 20,
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 30),
 
             // SETTINGS LIST CARD
             Container(
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: surfaceDark,
                 borderRadius: BorderRadius.circular(24),
+                border: Border.all(
+                  color: Colors.white.withOpacity(0.05),
+                ),
               ),
               child: Column(
                 children: [
                   _buildSettingTile(
                     Icons.storage_rounded,
                     'Storage',
-                    '18.2 MB used',
-                    const Color(0xFFE3F2FD),
-                    Colors.blue,
+                    '18.2 MB system data',
+                    const Color(
+                      0xFF3B82F6,
+                    ).withOpacity(0.1),
+                    const Color(0xFF3B82F6),
                   ),
                   _buildDivider(),
                   _buildSettingTile(
-                    Icons.sync,
+                    Icons.sync_rounded,
                     'Sync Preferences',
-                    'Wi-Fi only',
-                    const Color(0xFFE8F5E9),
-                    Colors.green,
+                    'Wi-Fi encrypted only',
+                    emeraldGreen.withOpacity(0.1),
+                    emeraldGreen,
                   ),
                   _buildDivider(),
                   _buildSettingTile(
-                    Icons.notifications_none_rounded,
+                    Icons.notifications_active_outlined,
                     'Notifications',
-                    'Enabled',
-                    const Color(0xFFFFF3E0),
-                    Colors.orange,
+                    'Security alerts enabled',
+                    const Color(
+                      0xFFF59E0B,
+                    ).withOpacity(0.1),
+                    const Color(0xFFF59E0B),
                   ),
                   _buildDivider(),
                   _buildSettingTile(
-                    Icons.palette_outlined,
-                    'Appearance',
-                    'Light theme',
-                    const Color(0xFFF3E5F5),
-                    Colors.purple,
+                    Icons.security_rounded,
+                    'System Security',
+                    'Kiosk Mode active',
+                    const Color(
+                      0xFF8B5CF6,
+                    ).withOpacity(0.1),
+                    const Color(0xFF8B5CF6),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 32),
+
+            const SizedBox(height: 40),
+
+            // App Version Info
+            const Text(
+              'ZeroNet Final v2.0.4',
+              style: TextStyle(
+                color: Colors.white12,
+                fontSize: 12,
+                letterSpacing: 1,
+              ),
+            ),
           ],
         ),
       ),
@@ -163,34 +218,35 @@ class SettingsScreen extends StatelessWidget {
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(
         horizontal: 20,
-        vertical: 8,
+        vertical: 10,
       ),
       leading: Container(
-        padding: const EdgeInsets.all(10),
+        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: iconBg,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
         ),
         child: Icon(icon, color: iconColor, size: 22),
       ),
       title: Text(
         title,
         style: const TextStyle(
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.bold,
           fontSize: 15,
+          color: Colors.white,
         ),
       ),
       subtitle: Text(
         subtitle,
         style: const TextStyle(
-          color: Colors.grey,
+          color: Colors.white30,
           fontSize: 12,
         ),
       ),
       trailing: const Icon(
-        Icons.chevron_right,
-        size: 20,
-        color: Colors.grey,
+        Icons.arrow_forward_ios_rounded,
+        size: 14,
+        color: Colors.white10,
       ),
     );
   }
@@ -198,8 +254,9 @@ class SettingsScreen extends StatelessWidget {
   Widget _buildDivider() {
     return Divider(
       height: 1,
-      indent: 70,
-      color: Colors.grey.withAlpha(1),
+      indent: 75,
+      endIndent: 20,
+      color: Colors.white.withOpacity(0.03),
     );
   }
 }

@@ -12,6 +12,13 @@ class LessonLibraryScreen extends StatefulWidget {
 
 class _LessonLibraryScreenState
     extends State<LessonLibraryScreen> {
+  // MATRIX THEME PALETTE
+  final Color bgDark = const Color(0xFF0F172A);
+  final Color surfaceDark = const Color(0xFF1E293B);
+  final Color emeraldGreen = const Color(0xFF10B981);
+  final Color accentBlue = const Color(0xFF3B82F6);
+  final Color accentPurple = const Color(0xFF8B5CF6);
+
   void _refreshLessons() {
     setState(() {});
   }
@@ -19,25 +26,26 @@ class _LessonLibraryScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FD),
+      backgroundColor: bgDark,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: bgDark,
         elevation: 0,
         leadingWidth: 70,
         leading: _buildAppBarButton(
-          Icons.arrow_back,
+          Icons.arrow_back_ios_new_rounded,
           () => Navigator.pop(context),
+          isBack: true,
         ),
         title: const Text(
-          'Lesson Library',
+          'Lesson Archive',
           style: TextStyle(
-            color: Colors.black,
+            color: Colors.white,
             fontWeight: FontWeight.bold,
-            fontSize: 18,
+            fontSize: 20,
           ),
         ),
         actions: [
-          _buildAppBarButton(Icons.add, () async {
+          _buildAppBarButton(Icons.add_rounded, () async {
             await Navigator.of(context).push(
               MaterialPageRoute(
                 builder: (context) =>
@@ -55,16 +63,33 @@ class _LessonLibraryScreenState
         builder: (context, snapshot) {
           if (snapshot.connectionState ==
               ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(),
+            return Center(
+              child: CircularProgressIndicator(
+                color: emeraldGreen,
+              ),
             );
           }
 
           if (!snapshot.hasData || snapshot.data!.isEmpty) {
-            return const Center(
-              child: Text(
-                "No lessons found. Create one!",
-                style: TextStyle(color: Colors.grey),
+            return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.folder_open_rounded,
+                    size: 80,
+                    color: Colors.white10,
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    "No lessons found in archive.\nInitialize new content to begin.",
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white38,
+                      fontSize: 15,
+                    ),
+                  ),
+                ],
               ),
             );
           }
@@ -72,7 +97,10 @@ class _LessonLibraryScreenState
           final lessons = snapshot.data!;
 
           return ListView.builder(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 20,
+              vertical: 24,
+            ),
             itemCount: lessons.length,
             itemBuilder: (context, index) {
               final lesson = lessons[index];
@@ -83,27 +111,28 @@ class _LessonLibraryScreenState
 
               if (lesson['content_type'] == 'Video') {
                 displayIcon = Icons.videocam_outlined;
-                displayColor = Colors.blueAccent;
+                displayColor = accentBlue;
               } else if (lesson['content_type'] == 'Draw') {
                 displayIcon = Icons.brush_outlined;
-                displayColor = Colors.purpleAccent;
+                displayColor = accentPurple;
               }
 
               return _LessonListItem(
-                title: lesson['title'] ?? 'Untitled',
+                title: lesson['title'] ?? 'Untitled Node',
                 subtitle:
                     "${lesson['subject']} · ${lesson['content_type']}",
                 status: lesson['sync_status'] == 1
-                    ? 'Synced'
-                    : 'Pending',
+                    ? 'SECURED'
+                    : 'LOCAL',
                 icon: displayIcon,
                 iconColor: displayColor,
+                surfaceColor: surfaceDark,
                 statusColor: lesson['sync_status'] == 1
-                    ? const Color(0xFFE8F5E9)
-                    : const Color(0xFFFFF3E0),
+                    ? emeraldGreen.withOpacity(0.1)
+                    : Colors.orange.withOpacity(0.1),
                 statusTextColor: lesson['sync_status'] == 1
-                    ? const Color(0xFF4CAF50)
-                    : Colors.orange,
+                    ? emeraldGreen
+                    : Colors.orangeAccent,
                 onDelete: () async {
                   await ContentDatabase.instance
                       .deleteLesson(lesson['id']);
@@ -111,10 +140,12 @@ class _LessonLibraryScreenState
                   ScaffoldMessenger.of(
                     context,
                   ).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        "Lesson deleted successfully",
+                    SnackBar(
+                      content: const Text(
+                        "Node purged from database",
                       ),
+                      backgroundColor: emeraldGreen,
+                      behavior: SnackBarBehavior.floating,
                     ),
                   );
                 },
@@ -128,17 +159,25 @@ class _LessonLibraryScreenState
 
   Widget _buildAppBarButton(
     IconData icon,
-    VoidCallback onTap,
-  ) {
+    VoidCallback onTap, {
+    bool isBack = false,
+  }) {
     return Padding(
       padding: const EdgeInsets.all(8.0),
       child: Container(
         decoration: BoxDecoration(
-          color: const Color(0xFFF0F4FF),
+          color: surfaceDark,
           borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: emeraldGreen.withOpacity(0.2),
+          ),
         ),
         child: IconButton(
-          icon: Icon(icon, color: const Color(0xFF2D4990)),
+          icon: Icon(
+            icon,
+            color: emeraldGreen,
+            size: isBack ? 18 : 22,
+          ),
           onPressed: onTap,
         ),
       ),
@@ -149,7 +188,10 @@ class _LessonLibraryScreenState
 class _LessonListItem extends StatelessWidget {
   final String title, subtitle, status;
   final IconData icon;
-  final Color iconColor, statusColor, statusTextColor;
+  final Color iconColor,
+      statusColor,
+      statusTextColor,
+      surfaceColor;
   final VoidCallback onDelete;
 
   const _LessonListItem({
@@ -160,6 +202,7 @@ class _LessonListItem extends StatelessWidget {
     required this.iconColor,
     required this.statusColor,
     required this.statusTextColor,
+    required this.surfaceColor,
     required this.onDelete,
   });
 
@@ -167,13 +210,16 @@ class _LessonListItem extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        color: surfaceColor,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: Colors.white.withOpacity(0.05),
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withAlpha(5),
+            color: Colors.black.withOpacity(0.2),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -181,15 +227,17 @@ class _LessonListItem extends StatelessWidget {
       ),
       child: Row(
         children: [
+          // Content Type Icon
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: iconColor.withAlpha(20),
-              borderRadius: BorderRadius.circular(12),
+              color: iconColor.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(16),
             ),
             child: Icon(icon, color: iconColor, size: 24),
           ),
           const SizedBox(width: 16),
+          // Text Data
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -197,9 +245,9 @@ class _LessonListItem extends StatelessWidget {
                 Text(
                   title,
                   style: const TextStyle(
-                    fontSize: 15,
+                    fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF1E293B),
+                    color: Colors.white,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -209,13 +257,16 @@ class _LessonListItem extends StatelessWidget {
                   subtitle,
                   style: const TextStyle(
                     fontSize: 12,
-                    color: Colors.grey,
+                    color: Colors.white38,
+                    letterSpacing: 0.5,
                   ),
                 ),
               ],
             ),
           ),
+          // Action Buttons / Status
           Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(
@@ -225,21 +276,27 @@ class _LessonListItem extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: statusColor,
                   borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: statusTextColor.withOpacity(0.2),
+                  ),
                 ),
                 child: Text(
                   status,
                   style: TextStyle(
                     color: statusTextColor,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 11,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 10,
+                    letterSpacing: 0.5,
                   ),
                 ),
               ),
               IconButton(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
                 icon: const Icon(
-                  Icons.delete_outline,
+                  Icons.delete_sweep_rounded,
                   color: Colors.redAccent,
-                  size: 20,
+                  size: 22,
                 ),
                 onPressed: onDelete,
               ),

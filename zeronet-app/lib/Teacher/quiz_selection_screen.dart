@@ -6,24 +6,40 @@ class QuizSelectionScreen extends StatefulWidget {
   const QuizSelectionScreen({super.key});
 
   @override
-  State<QuizSelectionScreen> createState() => _QuizSelectionScreenState();
+  State<QuizSelectionScreen> createState() =>
+      _QuizSelectionScreenState();
 }
 
-class _QuizSelectionScreenState extends State<QuizSelectionScreen> {
+class _QuizSelectionScreenState
+    extends State<QuizSelectionScreen> {
+  // Theme Colors
+  final Color bgDark = const Color(0xFF0F172A);
+  final Color surfaceDark = const Color(0xFF1E293B);
+  final Color emeraldGreen = const Color(0xFF10B981);
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FD),
+      backgroundColor: bgDark,
       appBar: AppBar(
+        backgroundColor: bgDark,
+        elevation: 0,
         leading: Padding(
           padding: const EdgeInsets.all(8.0),
           child: Container(
             decoration: BoxDecoration(
-              color: Colors.blue.withAlpha(10),
-              borderRadius: BorderRadius.circular(10),
+              color: surfaceDark,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: emeraldGreen.withOpacity(0.2),
+              ),
             ),
             child: IconButton(
-              icon: const Icon(Icons.arrow_back, color: Color(0xFF2D4990)),
+              icon: Icon(
+                Icons.arrow_back_ios_new_rounded,
+                color: emeraldGreen,
+                size: 18,
+              ),
               onPressed: () => Navigator.pop(context),
             ),
           ),
@@ -32,18 +48,21 @@ class _QuizSelectionScreenState extends State<QuizSelectionScreen> {
           'Select Quiz to Host',
           style: TextStyle(
             fontWeight: FontWeight.bold,
-            fontSize: 18,
-            color: Colors.black,
+            fontSize: 20,
+            color: Colors.white,
           ),
         ),
-        backgroundColor: Colors.white,
-        elevation: 0,
       ),
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: QuizDatabase.instance.getQuizzes(),
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator(color: Color(0xFF2D4990)));
+          if (snapshot.connectionState ==
+              ConnectionState.waiting) {
+            return Center(
+              child: CircularProgressIndicator(
+                color: emeraldGreen,
+              ),
+            );
           }
 
           if (!snapshot.hasData || snapshot.data!.isEmpty) {
@@ -51,12 +70,19 @@ class _QuizSelectionScreenState extends State<QuizSelectionScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.quiz_outlined, size: 80, color: Colors.grey.withAlpha(100)),
+                  Icon(
+                    Icons.quiz_outlined,
+                    size: 80,
+                    color: Colors.white.withOpacity(0.1),
+                  ),
                   const SizedBox(height: 16),
                   const Text(
                     "No Quizzes Found\nCreate one to get started!",
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.grey, fontSize: 16),
+                    style: TextStyle(
+                      color: Colors.white38,
+                      fontSize: 16,
+                    ),
                   ),
                 ],
               ),
@@ -66,7 +92,10 @@ class _QuizSelectionScreenState extends State<QuizSelectionScreen> {
           final quizzes = snapshot.data!;
 
           return ListView.builder(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 20,
+              vertical: 24,
+            ),
             itemCount: quizzes.length,
             itemBuilder: (context, index) {
               final quiz = quizzes[index];
@@ -84,17 +113,25 @@ class _QuizSelectionScreenState extends State<QuizSelectionScreen> {
     );
   }
 
-  Widget _buildQuizCard(BuildContext context,
-      {required int id, required String title, required String subject, required int count}) {
+  Widget _buildQuizCard(
+    BuildContext context, {
+    required int id,
+    required String title,
+    required String subject,
+    required int count,
+  }) {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: surfaceDark,
         borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: Colors.white.withOpacity(0.05),
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withAlpha(15),
+            color: Colors.black.withOpacity(0.2),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -103,13 +140,16 @@ class _QuizSelectionScreenState extends State<QuizSelectionScreen> {
       child: Row(
         children: [
           Container(
-            height: 50,
-            width: 50,
+            height: 52,
+            width: 52,
             decoration: BoxDecoration(
-              color: const Color(0xFFEDF2FF),
-              borderRadius: BorderRadius.circular(12),
+              color: emeraldGreen.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(14),
             ),
-            child: const Icon(Icons.library_books_outlined, color: Color(0xFF2D4990)),
+            child: Icon(
+              Icons.assignment_turned_in_outlined,
+              color: emeraldGreen,
+            ),
           ),
           const SizedBox(width: 16),
           Expanded(
@@ -120,15 +160,15 @@ class _QuizSelectionScreenState extends State<QuizSelectionScreen> {
                   title,
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                    color: Color(0xFF1E293B),
+                    fontSize: 17,
+                    color: Colors.white,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   "$subject • $count Questions",
-                  style: const TextStyle(
-                    color: Colors.grey,
+                  style: TextStyle(
+                    color: Colors.white.withOpacity(0.4),
                     fontSize: 13,
                   ),
                 ),
@@ -137,7 +177,6 @@ class _QuizSelectionScreenState extends State<QuizSelectionScreen> {
           ),
           ElevatedButton(
             onPressed: () {
-              // Yahan se Host Screen par navigate kar rahe hain
               Navigator.push(
                 context,
                 MaterialPageRoute(
@@ -149,18 +188,22 @@ class _QuizSelectionScreenState extends State<QuizSelectionScreen> {
               );
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF2D4990),
+              backgroundColor: emeraldGreen,
+              foregroundColor: bgDark,
               elevation: 0,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 20,
+                vertical: 12,
+              ),
             ),
             child: const Text(
               "Host",
               style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 0.5,
               ),
             ),
           ),

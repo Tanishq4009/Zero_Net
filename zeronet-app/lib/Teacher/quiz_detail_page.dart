@@ -20,10 +20,13 @@ class QuizDetailScreen extends StatefulWidget {
 
 class _QuizDetailScreenState
     extends State<QuizDetailScreen> {
-  final Color primaryBlue = const Color(0xFF2D4990);
-  final Color lightBlueBg = const Color(0xFFF0F4FF);
+  // MATRIX THEME PALETTE
+  final Color bgDark = const Color(0xFF0F172A);
+  final Color surfaceDark = const Color(0xFF1E293B);
+  final Color emeraldGreen = const Color(0xFF10B981);
+  final Color textSecondary = Colors.white60;
 
-  // Database se questions fetch karne ka function
+  // Database se questions fetch karne ka function (Logic Unchanged)
   Future<List<QuizQuestion>> _fetchQuestions() async {
     final db = await QuizDatabase.instance.database;
     final List<Map<String, dynamic>> maps = await db.query(
@@ -37,20 +40,14 @@ class _QuizDetailScreenState
     );
   }
 
-  // QuizDetailScreen ke andar is function ko replace karein
   Future<void> _deleteQuestion(int questionId) async {
     final db = await QuizDatabase.instance.database;
-
-    // 1. Database se question delete karo
     await db.delete(
       'Questions',
       where: 'id = ?',
       whereArgs: [questionId],
     );
 
-    print('--- DB: Question ID $questionId deleted ---');
-
-    // 2. Check karo ki ab is Quiz mein kitne questions bache hain
     final List<Map<String, dynamic>> remaining = await db
         .query(
           'Questions',
@@ -59,37 +56,34 @@ class _QuizDetailScreenState
         );
 
     if (remaining.isEmpty) {
-      // 3. Agar 0 questions hain, toh poora Quiz uda do
       await db.delete(
         'Quizzes',
         where: 'id = ?',
         whereArgs: [widget.quizId],
       );
-
-      print(
-        '--- DB: Quiz ID ${widget.quizId} removed (Empty Quiz) ---',
-      );
-
       if (!mounted) return;
-
-      // Professional feedback aur wapas Library par bhejna
-      _showSnackBar(
-        "The quiz was empty and has been removed from your library.",
-      );
-      Navigator.pop(context); // Library screen par wapas
+      _showSnackBar("Quiz removed (Empty Archive).");
+      Navigator.pop(context);
     } else {
-      // Agar abhi bhi questions hain, toh bas UI refresh karo
       setState(() {});
-      _showSnackBar("Question removed successfully.");
+      _showSnackBar("Question purged from database.");
     }
   }
 
   void _showSnackBar(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(message),
-        backgroundColor: primaryBlue,
+        content: Text(
+          message,
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        backgroundColor: emeraldGreen,
         behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+        ),
       ),
     );
   }
@@ -97,15 +91,17 @@ class _QuizDetailScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FD),
+      backgroundColor: bgDark,
       appBar: _buildAppBar(),
       body: FutureBuilder<List<QuizQuestion>>(
         future: _fetchQuestions(),
         builder: (context, snapshot) {
           if (snapshot.connectionState ==
               ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(),
+            return Center(
+              child: CircularProgressIndicator(
+                color: emeraldGreen,
+              ),
             );
           }
           final questions = snapshot.data ?? [];
@@ -123,40 +119,44 @@ class _QuizDetailScreenState
                     children: [
                       const SizedBox(height: 10),
                       Text(
-                        "Science · MCQ",
+                        "SYSTEM MODULE · ENCRYPTED",
                         style: TextStyle(
-                          color: Colors.grey[600],
-                          fontSize: 13,
+                          color: emeraldGreen.withOpacity(
+                            0.7,
+                          ),
+                          fontSize: 11,
+                          letterSpacing: 1.5,
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
                       const SizedBox(height: 20),
 
-                      // Stats Row (Questions Count, Marks, Hosted)
                       _buildStatsRow(questions.length),
 
-                      const SizedBox(height: 30),
+                      const SizedBox(height: 35),
                       Row(
                         mainAxisAlignment:
                             MainAxisAlignment.spaceBetween,
                         children: [
                           const Text(
-                            "Questions",
+                            "Question List",
                             style: TextStyle(
-                              fontSize: 18,
+                              fontSize: 20,
                               fontWeight: FontWeight.bold,
+                              color: Colors.white,
                             ),
                           ),
                           Text(
-                            "${questions.length} questions",
-                            style: const TextStyle(
-                              color: Colors.grey,
+                            "${questions.length} entries",
+                            style: TextStyle(
+                              color: textSecondary,
+                              fontSize: 13,
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 16),
 
-                      // Questions List
                       ListView.builder(
                         shrinkWrap: true,
                         physics:
@@ -172,9 +172,7 @@ class _QuizDetailScreenState
 
                       const SizedBox(height: 16),
                       _buildAddQuestionButton(),
-                      const SizedBox(
-                        height: 100,
-                      ), // Space for bottom buttons
+                      const SizedBox(height: 120),
                     ],
                   ),
                 ),
@@ -187,24 +185,26 @@ class _QuizDetailScreenState
     );
   }
 
-  // --- UI Components ---
-
   PreferredSizeWidget _buildAppBar() {
     return AppBar(
-      backgroundColor: Colors.transparent,
+      backgroundColor: bgDark,
       elevation: 0,
       leadingWidth: 70,
       leading: Padding(
         padding: const EdgeInsets.all(8.0),
         child: Container(
           decoration: BoxDecoration(
-            color: lightBlueBg,
+            color: surfaceDark,
             borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: emeraldGreen.withOpacity(0.2),
+            ),
           ),
           child: IconButton(
             icon: Icon(
-              Icons.arrow_back,
-              color: primaryBlue,
+              Icons.arrow_back_ios_new_rounded,
+              color: emeraldGreen,
+              size: 18,
             ),
             onPressed: () => Navigator.pop(context),
           ),
@@ -213,9 +213,9 @@ class _QuizDetailScreenState
       title: Text(
         widget.title,
         style: const TextStyle(
-          color: Colors.black,
+          color: Colors.white,
           fontWeight: FontWeight.bold,
-          fontSize: 18,
+          fontSize: 20,
         ),
       ),
     );
@@ -228,9 +228,9 @@ class _QuizDetailScreenState
         _buildStatItem(count.toString(), "Questions"),
         _buildStatItem(
           (count * 10).toString(),
-          "Total Marks",
+          "Total Score",
         ),
-        _buildStatItem("3x", "Hosted"),
+        _buildStatItem("Active", "Status"),
       ],
     );
   }
@@ -240,25 +240,36 @@ class _QuizDetailScreenState
       width: MediaQuery.of(context).size.width * 0.28,
       padding: const EdgeInsets.symmetric(vertical: 20),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        color: surfaceDark,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: Colors.white.withOpacity(0.05),
+        ),
       ),
       child: Column(
         children: [
           Text(
             value,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.bold,
-              color: Color(0xFFD4A056),
+              color: emeraldGreen,
+              shadows: [
+                Shadow(
+                  color: emeraldGreen.withOpacity(0.5),
+                  blurRadius: 10,
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 4),
           Text(
-            label,
-            style: const TextStyle(
-              color: Colors.grey,
-              fontSize: 12,
+            label.toUpperCase(),
+            style: TextStyle(
+              color: textSecondary,
+              fontSize: 10,
+              letterSpacing: 1,
+              fontWeight: FontWeight.bold,
             ),
           ),
         ],
@@ -269,10 +280,13 @@ class _QuizDetailScreenState
   Widget _buildQuestionCard(QuizQuestion q, int index) {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        color: surfaceDark,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: Colors.white.withOpacity(0.05),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -282,18 +296,22 @@ class _QuizDetailScreenState
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
+                  horizontal: 12,
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: lightBlueBg,
-                  borderRadius: BorderRadius.circular(8),
+                  color: emeraldGreen.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: emeraldGreen.withOpacity(0.2),
+                  ),
                 ),
                 child: Text(
-                  "$index",
+                  "#$index",
                   style: TextStyle(
-                    color: primaryBlue,
+                    color: emeraldGreen,
                     fontWeight: FontWeight.bold,
+                    fontSize: 12,
                   ),
                 ),
               ),
@@ -302,31 +320,34 @@ class _QuizDetailScreenState
                 child: Text(
                   q.text,
                   style: const TextStyle(
-                    fontSize: 15,
+                    fontSize: 16,
                     fontWeight: FontWeight.w500,
-                    color: Color(0xFF1E293B),
+                    color: Colors.white,
+                    height: 1.4,
                   ),
                 ),
               ),
               IconButton(
                 onPressed: () => _deleteQuestion(q.id!),
                 icon: const Icon(
-                  Icons.delete_outline,
+                  Icons.delete_sweep_outlined,
                   color: Colors.redAccent,
+                  size: 22,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           Row(
             children: [
               _buildTypeTag("MCQ"),
               const SizedBox(width: 12),
               Text(
-                "4 options · 10 marks",
+                "Standard Module · 10 points",
                 style: TextStyle(
-                  color: Colors.grey[400],
-                  fontSize: 12,
+                  color: textSecondary,
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
             ],
@@ -343,15 +364,15 @@ class _QuizDetailScreenState
         vertical: 4,
       ),
       decoration: BoxDecoration(
-        color: lightBlueBg,
-        borderRadius: BorderRadius.circular(6),
+        color: Colors.white.withOpacity(0.05),
+        borderRadius: BorderRadius.circular(8),
       ),
       child: Text(
         type,
         style: TextStyle(
-          color: primaryBlue,
-          fontSize: 11,
-          fontWeight: FontWeight.bold,
+          color: emeraldGreen,
+          fontSize: 10,
+          fontWeight: FontWeight.w900,
         ),
       ),
     );
@@ -367,33 +388,33 @@ class _QuizDetailScreenState
             ),
           ),
         );
-        setState(
-          () {},
-        ); // Wapas aane par list update ho jayegi
+        setState(() {});
       },
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 16),
+        padding: const EdgeInsets.symmetric(vertical: 20),
         decoration: BoxDecoration(
-          color: Colors.white, // Thoda clean look ke liye
+          color: Colors.transparent,
           border: Border.all(
-            color: Colors.grey.withAlpha(50),
+            color: emeraldGreen.withOpacity(0.3),
+            style: BorderStyle.solid,
           ),
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(24),
         ),
-        child: const Row(
+        child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
-              Icons.add_circle_outline,
-              color: Colors.grey,
+              Icons.add_circle_outline_rounded,
+              color: emeraldGreen,
             ),
-            SizedBox(width: 8),
+            const SizedBox(width: 10),
             Text(
-              "Add Question",
+              "INSERT NEW DATA",
               style: TextStyle(
-                color: Colors.grey,
-                fontWeight: FontWeight.w500,
+                color: emeraldGreen,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 1,
               ),
             ),
           ],
@@ -404,31 +425,31 @@ class _QuizDetailScreenState
 
   Widget _buildBottomActionButtons() {
     return Container(
-      padding: const EdgeInsets.all(20),
-      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 40),
+      color: bgDark,
       child: Row(
         children: [
           _buildActionButton(
-            Icons.visibility_outlined,
-            "Preview",
+            Icons.remove_red_eye_outlined,
+            "PREVIEW",
+            surfaceDark,
             Colors.white,
-            Colors.black,
             true,
           ),
           const SizedBox(width: 12),
           _buildActionButton(
-            Icons.edit_outlined,
-            "Edit",
-            const Color(0xFFD1E3F4),
-            primaryBlue,
+            Icons.edit_note_rounded,
+            "EDIT",
+            emeraldGreen.withOpacity(0.1),
+            emeraldGreen,
             false,
           ),
           const SizedBox(width: 12),
           _buildActionButton(
-            Icons.sensors,
-            "Host",
-            const Color(0xFF1E293B),
-            Colors.white,
+            Icons.sensors_rounded,
+            "HOST",
+            emeraldGreen,
+            bgDark,
             false,
           ),
         ],
@@ -445,25 +466,37 @@ class _QuizDetailScreenState
   ) {
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 14),
+        padding: const EdgeInsets.symmetric(vertical: 16),
         decoration: BoxDecoration(
           color: bg,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(16),
           border: hasBorder
-              ? Border.all(color: Colors.grey.withAlpha(50))
+              ? Border.all(
+                  color: Colors.white.withOpacity(0.1),
+                )
+              : null,
+          boxShadow: bg == emeraldGreen
+              ? [
+                  BoxShadow(
+                    color: emeraldGreen.withOpacity(0.3),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ]
               : null,
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(icon, color: text, size: 18),
-            const SizedBox(width: 6),
+            const SizedBox(width: 8),
             Text(
               label,
               style: TextStyle(
                 color: text,
-                fontWeight: FontWeight.bold,
-                fontSize: 13,
+                fontWeight: FontWeight.w900,
+                fontSize: 12,
+                letterSpacing: 0.5,
               ),
             ),
           ],

@@ -4,90 +4,93 @@ import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 
 class FileService {
-  // Main function to pick and save files locally
+  // --- SYSTEM LOG HELPER ---
+  static void _log(String msg) => print("[SYS_LOG]: $msg");
+  static void _error(String msg) =>
+      print("[CRITICAL_ERROR]: $msg");
+
+  // Main function to pick and save data nodes locally
   static Future<File?> pickAndSaveFile(
     FileType type,
   ) async {
     try {
       FilePickerResult? result;
 
-      // --- STRICT FILTERING LOGIC ---
+      // --- SECURE FILTERING PROTOCOL ---
       if (type == FileType.custom) {
-        // Sirf PDF dikhane ke liye
+        // PDF filtering mode active
         result = await FilePicker.platform.pickFiles(
           type: FileType.custom,
-          allowedExtensions: [
-            'pdf',
-          ], //  Sirf PDF files enable hongi
+          allowedExtensions: ['pdf'],
           allowMultiple: false,
         );
       } else if (type == FileType.video) {
-        // Sirf Videos dikhane ke liye
+        // Video encryption/stream mode active
         result = await FilePicker.platform.pickFiles(
-          type: FileType
-              .video, //  Android/iOS automatically images/pdf hide kar denge
+          type: FileType.video,
           allowMultiple: false,
         );
       } else {
-        // Default case (agar koi aur type ho)
+        // Default data acquisition
         result = await FilePicker.platform.pickFiles(
           type: type,
         );
       }
 
-      // Agar user ne bina select kiye back kar diya
+      // If user aborts the protocol
       if (result == null ||
           result.files.single.path == null) {
-        print(" No file selected by user.");
+        _log("Protocol Aborted: No file selected by user.");
         return null;
       }
 
       File pickedFile = File(result.files.single.path!);
 
-      // --- SAVING LOGIC ---
-      // 1. App ki internal "Documents" directory dhoondo
+      // --- INTERNAL STORAGE ARCHIVING ---
+      // 1. Locate app's secure internal vault
       final directory =
           await getApplicationDocumentsDirectory();
 
-      // 2. Filename nikaalo (e.g. "chapter1.mp4")
+      // 2. Extract original data label
       String fileName = p.basename(pickedFile.path);
 
-      // 3. Unique naam banao (Timestamp + Original Name)
-      // Isse agar same naam ki file dubara upload ho toh overwrite nahi hogi
+      // 3. Generate unique system timestamp (Prevent Overwrite)
       String timestamp = DateTime.now()
           .millisecondsSinceEpoch
           .toString();
       String savedPath =
           '${directory.path}/${timestamp}_$fileName';
 
-      // 4. File ko Copy karo Temporary se Permanent Internal Storage mein
+      // 4. Move data from temporary cache to permanent internal storage
       File savedFile = await pickedFile.copy(savedPath);
 
-      print(
-        "✅ File Successfully Saved Internally: $savedPath",
-      );
+      _log("Data Node Initialized: $savedPath");
       return savedFile;
     } catch (e) {
-      print(" Error in FileService: $e");
+      _error("FileService breach: $e");
       return null;
     }
   }
 
-  // Helper function: Kisi bhi path se file ka naam nikalne ke liye
+  // Helper: Extract label from path string
   static String getFileName(String filePath) {
     return p.basename(filePath);
   }
 
-  // Helper function: Agar file delete karni ho (Storage saaf rakhne ke liye)
+  // Protocol: Purge file from local archive
   static Future<void> deleteFile(String filePath) async {
     try {
       final file = File(filePath);
       if (await file.exists()) {
         await file.delete();
-        print(" File deleted from storage.");
+        _log(
+          "Node Purged: Data removed from internal vault.",
+        );
       }
     } catch (e) {
-      print(" Could not delete file: $e");
+      _error(
+        "Purge Failed: Could not delete data node - $e",
+      );
     }
   }
 }

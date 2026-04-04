@@ -5,47 +5,65 @@ class LessonLibrary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Zero-Net Color Palette
-    const Color primaryBlue = Color(0xFF2D4990);
-    const Color background = Color(0xFFF8F9FD);
+    // MATRIX THEME PALETTE
+    const Color bgDark = Color(0xFF0F172A);
+    const Color surfaceDark = Color(0xFF1E293B);
+    const Color emeraldGreen = Color(0xFF10B981);
+    const Color textSecondary = Colors.white38;
 
     return Scaffold(
-      backgroundColor: background,
+      backgroundColor: bgDark,
       appBar: AppBar(
-        backgroundColor: background,
+        backgroundColor: bgDark,
         elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: false,
+        leadingWidth: 70,
         leading: Padding(
           padding: const EdgeInsets.all(8.0),
-          child: CircleAvatar(
-            backgroundColor: Colors.white,
+          child: Container(
+            decoration: BoxDecoration(
+              color: surfaceDark,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: emeraldGreen.withOpacity(0.2),
+              ),
+            ),
             child: IconButton(
               icon: const Icon(
-                Icons.arrow_back,
-                color: Colors.black,
-                size: 20,
+                Icons.arrow_back_ios_new_rounded,
+                color: emeraldGreen,
+                size: 18,
               ),
               onPressed: () => Navigator.pop(context),
             ),
           ),
         ),
         title: const Text(
-          "Lesson Library",
+          "Lesson Archive",
           style: TextStyle(
-            color: Colors.black,
-            fontWeight: FontWeight
-                .w800, // Plus Jakarta Sans Bold Look
-            fontSize: 22,
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+            fontSize: 20,
           ),
         ),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 15),
-            child: CircleAvatar(
-              backgroundColor: const Color(0xFFEEF2FF),
+            child: Container(
+              height: 40,
+              width: 40,
+              decoration: BoxDecoration(
+                color: surfaceDark,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: emeraldGreen.withOpacity(0.2),
+                ),
+              ),
               child: const Icon(
-                Icons.add,
-                color: primaryBlue,
+                Icons.search_rounded,
+                color: emeraldGreen,
+                size: 20,
               ),
             ),
           ),
@@ -53,71 +71,92 @@ class LessonLibrary extends StatelessWidget {
       ),
       body: Column(
         children: [
-          // Sub-header logic for Sync Info
+          // Sub-header logic for Cache Status
           Padding(
             padding: const EdgeInsets.symmetric(
-              horizontal: 20,
-              vertical: 10,
+              horizontal: 24,
+              vertical: 15,
             ),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.cloud_done_outlined,
-                  size: 16,
-                  color: Colors.grey,
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 12,
+              ),
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.03),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: Colors.white.withOpacity(0.05),
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  "Offline storage: 120MB used",
-                  style: TextStyle(
-                    color: Colors.grey.shade600,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.storage_rounded,
+                    size: 16,
+                    color: emeraldGreen,
                   ),
-                ),
-              ],
+                  const SizedBox(width: 10),
+                  Text(
+                    "LOCAL CACHE: 120MB ALLOCATED",
+                    style: TextStyle(
+                      color: emeraldGreen.withOpacity(0.7),
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 1.2,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
 
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 20,
+                vertical: 10,
+              ),
               children: [
                 _buildLessonCard(
                   "Introduction to Photosynthesis",
                   "Science • PDF • 2.4 MB",
-                  Icons.description_rounded,
-                  const Color(0xFFFEE2E2), // Reddish bg
+                  Icons.picture_as_pdf_rounded,
                   Colors.redAccent,
-                  "Synced",
+                  "SECURED",
                   true,
+                  surfaceDark,
+                  emeraldGreen,
                 ),
                 _buildLessonCard(
                   "Algebra Basics",
                   "Math • Video • 15 MB",
-                  Icons.play_circle_fill_rounded,
-                  const Color(0xFFDBEAFE), // Bluish bg
+                  Icons.play_circle_filled_rounded,
                   Colors.blueAccent,
-                  "Pending",
+                  "QUEUED",
                   false,
+                  surfaceDark,
+                  emeraldGreen,
                 ),
                 _buildLessonCard(
                   "Cell Division Diagram",
                   "Science • Drawing • 0.8 MB",
-                  Icons.edit_note_rounded,
-                  const Color(0xFFF3E8FF), // Purplish bg
+                  Icons.draw_rounded,
                   Colors.purpleAccent,
-                  "Synced",
+                  "SECURED",
                   true,
+                  surfaceDark,
+                  emeraldGreen,
                 ),
                 _buildLessonCard(
                   "National Hackathon Guide",
                   "General • DOC • 1.2 MB",
                   Icons.article_rounded,
-                  const Color(0xFFDCFCE7), // Greenish bg
-                  Colors.green,
-                  "Synced",
+                  const Color(0xFF10B981),
+                  "SECURED",
                   true,
+                  surfaceDark,
+                  emeraldGreen,
                 ),
               ],
             ),
@@ -131,39 +170,46 @@ class LessonLibrary extends StatelessWidget {
     String title,
     String subtitle,
     IconData icon,
-    Color iconBg,
-    Color iconColor,
+    Color accentColor,
     String status,
     bool isSynced,
+    Color surface,
+    Color emerald,
   ) {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: surface,
         borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: Colors.white.withOpacity(0.05),
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.03),
-            blurRadius: 15,
-            offset: const Offset(0, 8),
+            color: Colors.black.withOpacity(0.2),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
       child: Row(
         children: [
-          // File Icon Container
+          // Technical Icon Node
           Container(
-            height: 55,
-            width: 55,
+            height: 52,
+            width: 52,
             decoration: BoxDecoration(
-              color: iconBg,
-              borderRadius: BorderRadius.circular(16),
+              color: accentColor.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: accentColor.withOpacity(0.2),
+              ),
             ),
-            child: Icon(icon, color: iconColor, size: 28),
+            child: Icon(icon, color: accentColor, size: 24),
           ),
           const SizedBox(width: 16),
-          // Content
+          // Content Data
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -172,43 +218,50 @@ class LessonLibrary extends StatelessWidget {
                   title,
                   style: const TextStyle(
                     fontSize: 15,
-                    fontWeight: FontWeight
-                        .w700, // Plus Jakarta Sans Weight
-                    color: Color(0xFF1E293B),
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                    letterSpacing: 0.3,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  subtitle,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.grey.shade500,
-                    fontWeight: FontWeight.w500,
+                  subtitle.toUpperCase(),
+                  style: const TextStyle(
+                    fontSize: 10,
+                    color: Colors.white30,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.5,
                   ),
                 ),
               ],
             ),
           ),
-          // Status Chip
+          // Status Indicator
           Container(
             padding: const EdgeInsets.symmetric(
-              horizontal: 12,
+              horizontal: 10,
               vertical: 6,
             ),
             decoration: BoxDecoration(
               color: isSynced
-                  ? const Color(0xFFDCFCE7)
-                  : const Color(0xFFFEF3C7),
-              borderRadius: BorderRadius.circular(100),
+                  ? emerald.withOpacity(0.1)
+                  : Colors.orange.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: isSynced
+                    ? emerald.withOpacity(0.2)
+                    : Colors.orange.withOpacity(0.2),
+              ),
             ),
             child: Text(
               status,
               style: TextStyle(
                 color: isSynced
-                    ? Colors.green.shade700
-                    : Colors.orange.shade800,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
+                    ? emerald
+                    : Colors.orangeAccent,
+                fontSize: 9,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 1,
               ),
             ),
           ),

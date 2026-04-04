@@ -17,8 +17,7 @@ class _CreateQuizScreenState
   int _selectedTypeIndex =
       0; // 0: MCQ, 1: T/F, 2: Short Answer
   int _questionCount = 1;
-  String _selectedCorrectOption =
-      'A'; // 👈 Dynamic Correct Answer
+  String _selectedCorrectOption = 'A';
 
   final TextEditingController _titleController =
       TextEditingController();
@@ -33,8 +32,11 @@ class _CreateQuizScreenState
   final TextEditingController _dController =
       TextEditingController();
 
-  final Color primaryBlue = const Color(0xFF2D4990);
-  final Color lightBlueBg = const Color(0xFFF0F4FF);
+  // MATRIX THEME PALETTE
+  final Color bgDark = const Color(0xFF0F172A);
+  final Color surfaceDark = const Color(0xFF1E293B);
+  final Color emeraldGreen = const Color(0xFF10B981);
+  final Color textSecondary = Colors.white38;
 
   @override
   void initState() {
@@ -42,28 +44,24 @@ class _CreateQuizScreenState
     _currentQuizId = widget.existingQuizId;
   }
 
-  // --- Logic Functions ---
+  // --- Logic Functions (UNCHANGED) ---
 
   Future<void> _onAddQuestionPressed() async {
-    // Title check only for new quiz sessions
     if (_currentQuizId == null &&
         _titleController.text.trim().isEmpty) {
       _showSnackBar("Please provide a Quiz Title first.");
       return;
     }
-
     if (_qController.text.trim().isEmpty) {
       _showSnackBar("Question text is required.");
       return;
     }
 
     final db = QuizDatabase.instance;
-
-    // Create session if it doesn't exist
     _currentQuizId ??= await db.insertQuiz(
-        _titleController.text,
-        "General",
-      );
+      _titleController.text,
+      "General",
+    );
 
     QuizQuestion newQuestion = QuizQuestion(
       quizId: _currentQuizId!,
@@ -82,7 +80,7 @@ class _CreateQuizScreenState
           : "",
       correct: _selectedTypeIndex == 2
           ? "TEXT"
-          : _selectedCorrectOption, // 👈 Uses Selection
+          : _selectedCorrectOption,
     );
 
     await db.addQuestion(newQuestion);
@@ -94,11 +92,10 @@ class _CreateQuizScreenState
       _cController.clear();
       _dController.clear();
       _questionCount++;
-      _selectedCorrectOption =
-          'A'; // Reset selection for next question
+      _selectedCorrectOption = 'A';
     });
 
-    _showSnackBar("Question added successfully.");
+    _showSnackBar("Question added to terminal.");
   }
 
   void _onSaveQuizPressed() {
@@ -108,15 +105,23 @@ class _CreateQuizScreenState
       );
       return;
     }
-    Navigator.pop(context); // Go back to Library/Details
+    Navigator.pop(context);
   }
 
   void _showSnackBar(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(message),
-        backgroundColor: primaryBlue,
+        content: Text(
+          message,
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        backgroundColor: emeraldGreen,
         behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+        ),
       ),
     );
   }
@@ -127,40 +132,41 @@ class _CreateQuizScreenState
     bool isTF = _selectedTypeIndex == 1;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FD),
+      backgroundColor: bgDark,
       appBar: _buildAppBar(),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildSectionLabel('QUIZ TITLE'),
-            const SizedBox(height: 8),
+            _buildSectionLabel('QUIZ MODULE TITLE'),
+            const SizedBox(height: 10),
             _buildInputField(
-              'e.g. Science Revision',
+              'e.g. Science Revision v1.0',
               controller: _titleController,
-              enabled:
-                  _currentQuizId ==
-                  null, // Disable if editing/adding to existing
+              enabled: _currentQuizId == null,
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 30),
 
-            _buildSectionLabel('QUESTION TYPE'),
-            const SizedBox(height: 12),
+            _buildSectionLabel('SELECT PROTOCOL TYPE'),
+            const SizedBox(height: 15),
             _buildTypeSegmentedControl(),
-            const SizedBox(height: 24),
+            const SizedBox(height: 30),
 
             // Question Input Card
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(24),
+                color: surfaceDark,
+                borderRadius: BorderRadius.circular(28),
+                border: Border.all(
+                  color: Colors.white.withOpacity(0.05),
+                ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withAlpha(10),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
+                    color: Colors.black.withOpacity(0.2),
+                    blurRadius: 15,
+                    offset: const Offset(0, 8),
                   ),
                 ],
               ),
@@ -171,21 +177,19 @@ class _CreateQuizScreenState
                   _buildQuestionBadge(),
                   const SizedBox(height: 20),
                   _buildInputField(
-                    'Enter question details...',
+                    'Define the system query...',
                     maxLines: 2,
                     controller: _qController,
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 30),
 
-                  if (!isTF && _selectedTypeIndex != 2)
+                  if (_selectedTypeIndex != 2)
                     _buildSectionLabel(
-                      'OPTIONS (TAP LETTER TO SET CORRECT)',
+                      isTF
+                          ? 'SET TRUTH VALUE'
+                          : 'OPTIONS (SELECT CORRECT)',
                     ),
-                  if (isTF)
-                    _buildSectionLabel(
-                      'SELECT CORRECT TRUTH VALUE',
-                    ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 15),
 
                   if (_selectedTypeIndex != 2) ...[
                     _buildOptionField(
@@ -212,20 +216,24 @@ class _CreateQuizScreenState
                     ],
                   ],
                   if (_selectedTypeIndex == 2)
-                    const Text(
-                      "Teachers can manually grade short answers.",
+                    Text(
+                      "Note: Short answers require manual validation by the instructor.",
                       style: TextStyle(
-                        color: Colors.grey,
+                        color: emeraldGreen.withOpacity(
+                          0.5,
+                        ),
                         fontSize: 12,
+                        fontStyle: FontStyle.italic,
                       ),
                     ),
                 ],
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 25),
             _buildAddButton(),
-            const SizedBox(height: 32),
+            const SizedBox(height: 40),
             _buildActionButtons(),
+            const SizedBox(height: 20),
           ],
         ),
       ),
@@ -236,38 +244,35 @@ class _CreateQuizScreenState
 
   PreferredSizeWidget _buildAppBar() {
     return AppBar(
-      backgroundColor: Colors.white,
+      backgroundColor: bgDark,
       elevation: 0,
       leadingWidth: 70,
-      leading: _buildNavButton(
-        Icons.arrow_back,
-        () => Navigator.pop(context),
+      leading: Padding(
+        padding: const EdgeInsets.all(8.0),
+        child: Container(
+          decoration: BoxDecoration(
+            color: surfaceDark,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: emeraldGreen.withOpacity(0.2),
+            ),
+          ),
+          child: IconButton(
+            icon: Icon(
+              Icons.arrow_back_ios_new_rounded,
+              color: emeraldGreen,
+              size: 18,
+            ),
+            onPressed: () => Navigator.pop(context),
+          ),
+        ),
       ),
       title: const Text(
-        'Create Quiz',
+        'Initialize Quiz',
         style: TextStyle(
-          color: Colors.black,
+          color: Colors.white,
           fontWeight: FontWeight.bold,
-          fontSize: 18,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildNavButton(
-    IconData icon,
-    VoidCallback onTap,
-  ) {
-    return Padding(
-      padding: const EdgeInsets.all(8.0),
-      child: Container(
-        decoration: BoxDecoration(
-          color: lightBlueBg,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: IconButton(
-          icon: Icon(icon, color: primaryBlue),
-          onPressed: onTap,
+          fontSize: 20,
         ),
       ),
     );
@@ -275,11 +280,11 @@ class _CreateQuizScreenState
 
   Widget _buildSectionLabel(String label) => Text(
     label,
-    style: const TextStyle(
-      fontSize: 10,
-      fontWeight: FontWeight.bold,
-      color: Colors.blueGrey,
-      letterSpacing: 1.2,
+    style: TextStyle(
+      fontSize: 11,
+      fontWeight: FontWeight.w900,
+      color: emeraldGreen.withOpacity(0.7),
+      letterSpacing: 1.5,
     ),
   );
 
@@ -293,25 +298,34 @@ class _CreateQuizScreenState
       maxLines: maxLines,
       controller: controller,
       enabled: enabled,
+      style: const TextStyle(color: Colors.white),
       decoration: InputDecoration(
         hintText: hint,
+        hintStyle: const TextStyle(color: Colors.white24),
         filled: true,
         fillColor: enabled
-            ? Colors.white
-            : Colors.grey[100],
+            ? Colors.black.withOpacity(0.2)
+            : Colors.black12,
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 12,
+          horizontal: 20,
+          vertical: 18,
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(16),
           borderSide: BorderSide(
-            color: Colors.grey.withAlpha(50),
+            color: Colors.white.withOpacity(0.05),
           ),
         ),
+        disabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide.none,
+        ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: primaryBlue),
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(
+            color: emeraldGreen,
+            width: 1.5,
+          ),
         ),
       ),
     );
@@ -324,7 +338,7 @@ class _CreateQuizScreenState
   ) {
     bool isCorrect = _selectedCorrectOption == letter;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12.0),
+      padding: const EdgeInsets.only(bottom: 15.0),
       child: Row(
         children: [
           GestureDetector(
@@ -332,28 +346,44 @@ class _CreateQuizScreenState
               () => _selectedCorrectOption = letter,
             ),
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: 42,
-              height: 42,
+              duration: const Duration(milliseconds: 300),
+              width: 48,
+              height: 48,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: isCorrect
-                    ? const Color(0xFF4CAF50)
-                    : const Color(0xFFE8F5E9),
-                borderRadius: BorderRadius.circular(10),
+                    ? emeraldGreen
+                    : Colors.black26,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: isCorrect
+                      ? emeraldGreen
+                      : Colors.white10,
+                ),
+                boxShadow: isCorrect
+                    ? [
+                        BoxShadow(
+                          color: emeraldGreen.withOpacity(
+                            0.3,
+                          ),
+                          blurRadius: 10,
+                        ),
+                      ]
+                    : null,
               ),
               child: Text(
                 letter,
                 style: TextStyle(
                   color: isCorrect
-                      ? Colors.white
-                      : const Color(0xFF4CAF50),
+                      ? bgDark
+                      : Colors.white60,
                   fontWeight: FontWeight.bold,
+                  fontSize: 16,
                 ),
               ),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 15),
           Expanded(
             child: _buildInputField(
               hint,
@@ -366,7 +396,7 @@ class _CreateQuizScreenState
   }
 
   Widget _buildTypeSegmentedControl() {
-    List<String> types = ['MCQ', 'True/False', 'Short'];
+    List<String> types = ['MCQ', 'TRUE/FALSE', 'SHORT'];
     return Row(
       children: List.generate(3, (i) {
         bool sel = _selectedTypeIndex == i;
@@ -374,7 +404,8 @@ class _CreateQuizScreenState
           child: GestureDetector(
             onTap: () =>
                 setState(() => _selectedTypeIndex = i),
-            child: Container(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
               margin: const EdgeInsets.symmetric(
                 horizontal: 4,
               ),
@@ -383,15 +414,21 @@ class _CreateQuizScreenState
               ),
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: sel ? primaryBlue : lightBlueBg,
-                borderRadius: BorderRadius.circular(12),
+                color: sel ? emeraldGreen : surfaceDark,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: sel
+                      ? emeraldGreen
+                      : Colors.white.withOpacity(0.05),
+                ),
               ),
               child: Text(
                 types[i],
                 style: TextStyle(
-                  color: sel ? Colors.white : primaryBlue,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 12,
+                  color: sel ? bgDark : Colors.white60,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 11,
+                  letterSpacing: 0.5,
                 ),
               ),
             ),
@@ -404,19 +441,23 @@ class _CreateQuizScreenState
   Widget _buildQuestionBadge() {
     return Container(
       padding: const EdgeInsets.symmetric(
-        horizontal: 12,
+        horizontal: 14,
         vertical: 6,
       ),
       decoration: BoxDecoration(
-        color: lightBlueBg,
-        borderRadius: BorderRadius.circular(8),
+        color: emeraldGreen.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: emeraldGreen.withOpacity(0.2),
+        ),
       ),
       child: Text(
-        'Question $_questionCount',
+        'ENTRY #$_questionCount',
         style: TextStyle(
-          color: primaryBlue,
-          fontWeight: FontWeight.bold,
-          fontSize: 12,
+          color: emeraldGreen,
+          fontWeight: FontWeight.w900,
+          fontSize: 11,
+          letterSpacing: 1,
         ),
       ),
     );
@@ -426,22 +467,28 @@ class _CreateQuizScreenState
     return OutlinedButton(
       onPressed: _onAddQuestionPressed,
       style: OutlinedButton.styleFrom(
-        side: BorderSide(color: primaryBlue.withAlpha(50)),
-        minimumSize: const Size(double.infinity, 54),
+        side: BorderSide(
+          color: emeraldGreen.withOpacity(0.3),
+        ),
+        minimumSize: const Size(double.infinity, 58),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(18),
         ),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.add, color: primaryBlue),
-          const SizedBox(width: 8),
+          Icon(
+            Icons.add_circle_outline_rounded,
+            color: emeraldGreen,
+          ),
+          const SizedBox(width: 10),
           Text(
-            'Add Question',
+            'INSERT QUESTION',
             style: TextStyle(
-              color: primaryBlue,
+              color: emeraldGreen,
               fontWeight: FontWeight.bold,
+              letterSpacing: 1,
             ),
           ),
         ],
@@ -454,16 +501,17 @@ class _CreateQuizScreenState
       children: [
         Expanded(
           child: _buildBottomBtn(
-            "Save Quiz",
-            primaryBlue,
+            "SAVE MODULE",
+            bgDark,
             _onSaveQuizPressed,
+            isBorder: true,
           ),
         ),
         const SizedBox(width: 16),
         Expanded(
           child: _buildBottomBtn(
-            "Host Now",
-            const Color(0xFF4CAF50),
+            "HOST NOW",
+            emeraldGreen,
             () {},
           ),
         ),
@@ -474,22 +522,35 @@ class _CreateQuizScreenState
   Widget _buildBottomBtn(
     String title,
     Color color,
-    VoidCallback onTap,
-  ) {
+    VoidCallback onTap, {
+    bool isBorder = false,
+  }) {
     return ElevatedButton(
       onPressed: onTap,
       style: ElevatedButton.styleFrom(
         backgroundColor: color,
-        padding: const EdgeInsets.symmetric(vertical: 16),
+        foregroundColor: color == emeraldGreen
+            ? bgDark
+            : Colors.white,
+        padding: const EdgeInsets.symmetric(vertical: 18),
+        elevation: color == emeraldGreen ? 8 : 0,
+        shadowColor: emeraldGreen.withOpacity(0.4),
+        // FIX: Duplicate shape aur brackets error yahan the
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(16),
+          side: isBorder
+              ? BorderSide(
+                  color: Colors.white.withOpacity(0.1),
+                )
+              : BorderSide.none,
         ),
       ),
       child: Text(
         title,
         style: const TextStyle(
-          color: Colors.white,
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.w900,
+          letterSpacing: 1,
+          fontSize: 13,
         ),
       ),
     );

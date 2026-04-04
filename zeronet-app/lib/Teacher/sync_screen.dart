@@ -15,21 +15,25 @@ class _SyncStatusScreenState
     extends State<SyncStatusScreen> {
   bool _isSyncing = false;
 
+  // Theme Palette
+  final Color bgDark = const Color(0xFF0F172A);
+  final Color surfaceDark = const Color(0xFF1E293B);
+  final Color emeraldGreen = const Color(0xFF10B981);
+  final Color pendingOrange = const Color(0xFFF59E0B);
+
   Future<bool> _checkInternet() async {
     try {
       final List<ConnectivityResult> connectivityResult =
           await (Connectivity().checkConnectivity());
       if (connectivityResult.contains(
-        ConnectivityResult.mobile,
-      )) {
-        return true;
-      } else if (connectivityResult.contains(
-        ConnectivityResult.wifi,
-      )) {
-        return true;
-      } else if (connectivityResult.contains(
-        ConnectivityResult.ethernet,
-      )) {
+            ConnectivityResult.mobile,
+          ) ||
+          connectivityResult.contains(
+            ConnectivityResult.wifi,
+          ) ||
+          connectivityResult.contains(
+            ConnectivityResult.ethernet,
+          )) {
         return true;
       }
       return false;
@@ -54,19 +58,13 @@ class _SyncStatusScreenState
       final pendingItems = await ContentDatabase.instance
           .getUnsyncedData();
       if (pendingItems.isEmpty) {
-        _showSnack(
-          "No new items to sync.",
-          Colors.blueGrey,
-        );
+        _showSnack("No new items to sync.", Colors.white38);
       } else {
         for (var item in pendingItems) {
-          // --- FIX: Using content_id with safe parsing ---
           final dynamic rawId = item['content_id'];
           if (rawId != null) {
             int cId = int.parse(rawId.toString());
-
-            // TODO: Yahan Firebase Upload call karein (item['file_path'])
-
+            // TODO: Firebase Upload Logic
             await ContentDatabase.instance.updateSyncStatus(
               cId,
             );
@@ -74,7 +72,7 @@ class _SyncStatusScreenState
         }
         _showSnack(
           "Sync Completed Successfully!",
-          Colors.green,
+          emeraldGreen,
         );
       }
     } catch (e) {
@@ -86,21 +84,34 @@ class _SyncStatusScreenState
 
   void _showSnack(String msg, Color color) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), backgroundColor: color),
+      SnackBar(
+        content: Text(
+          msg,
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        backgroundColor: color,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+        ),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FD),
+      backgroundColor: bgDark,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: bgDark,
         elevation: 0,
+        iconTheme: const IconThemeData(color: Colors.white),
         title: const Text(
-          'Sync Status',
+          'Sync Hub',
           style: TextStyle(
-            color: Colors.black,
+            color: Colors.white,
             fontWeight: FontWeight.bold,
           ),
         ),
@@ -110,8 +121,10 @@ class _SyncStatusScreenState
             .getAllLessonsWithContent(),
         builder: (context, snapshot) {
           if (!snapshot.hasData) {
-            return const Center(
-              child: CircularProgressIndicator(),
+            return Center(
+              child: CircularProgressIndicator(
+                color: emeraldGreen,
+              ),
             );
           }
 
@@ -131,9 +144,17 @@ class _SyncStatusScreenState
                   children: [
                     _buildConnectivityCard(pending.length),
                     const SizedBox(height: 32),
-                    _buildSection('PENDING', pending, true),
+                    _buildSection(
+                      'PENDING QUEUE',
+                      pending,
+                      true,
+                    ),
                     const SizedBox(height: 32),
-                    _buildSection('SYNCED', synced, false),
+                    _buildSection(
+                      'SYNCED ARCHIVE',
+                      synced,
+                      false,
+                    ),
                   ],
                 ),
               ),
@@ -150,16 +171,23 @@ class _SyncStatusScreenState
     child: ElevatedButton(
       onPressed: _isSyncing ? null : _startSyncProcess,
       style: ElevatedButton.styleFrom(
-        backgroundColor: const Color(0xFF2D4990),
-        minimumSize: const Size(double.infinity, 56),
+        backgroundColor: emeraldGreen,
+        foregroundColor: bgDark,
+        minimumSize: const Size(double.infinity, 60),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        elevation: 8,
+        shadowColor: emeraldGreen.withOpacity(0.4),
       ),
       child: _isSyncing
-          ? const CircularProgressIndicator(
-              color: Colors.white,
-            )
+          ? CircularProgressIndicator(color: bgDark)
           : const Text(
-              'Sync Now',
-              style: TextStyle(color: Colors.white),
+              'INITIALIZE SYNC',
+              style: TextStyle(
+                fontWeight: FontWeight.w900,
+                letterSpacing: 1.5,
+              ),
             ),
     ),
   );
@@ -173,99 +201,163 @@ class _SyncStatusScreenState
     children: [
       Text(
         title,
-        style: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.bold,
-          color: Colors.blueGrey,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w900,
+          color: isPending ? pendingOrange : emeraldGreen,
+          letterSpacing: 2,
         ),
       ),
-      const SizedBox(height: 12),
+      const SizedBox(height: 16),
+      if (items.isEmpty)
+        Padding(
+          padding: const EdgeInsets.only(left: 4),
+          child: Text(
+            "No items found",
+            style: TextStyle(
+              color: Colors.white24,
+              fontSize: 13,
+            ),
+          ),
+        ),
       ...items.map(
         (i) => _buildSyncItem(
           i['title'],
-          isPending ? i['content_type'] : 'Synced',
+          isPending
+              ? i['content_type'].toString().toUpperCase()
+              : 'CLOUD SECURE',
           isPending,
         ),
       ),
     ],
   );
 
-  Widget _buildSyncItem(String t, String info, bool p) =>
-      Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Row(
-          children: [
-            Icon(
-              Icons.circle,
-              color: p ? Colors.orange : Colors.green,
-              size: 10,
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment:
-                    CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    t,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  Text(
-                    info,
-                    style: const TextStyle(
-                      color: Colors.grey,
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Icon(
-              p ? Icons.cloud_upload : Icons.check_circle,
-              color: p ? Colors.orange : Colors.green,
-            ),
-          ],
-        ),
-      );
-
-  Widget _buildConnectivityCard(int count) => Container(
-    padding: const EdgeInsets.all(20),
+  Widget _buildSyncItem(
+    String t,
+    String info,
+    bool p,
+  ) => Container(
+    margin: const EdgeInsets.only(bottom: 12),
+    padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
+      color: surfaceDark,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(
+        color: Colors.white.withOpacity(0.05),
+      ),
     ),
     child: Row(
       children: [
-        Icon(
-          Icons.cloud_queue,
-          color: count > 0 ? Colors.orange : Colors.green,
-          size: 30,
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(
+            color: p ? pendingOrange : emeraldGreen,
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: (p ? pendingOrange : emeraldGreen)
+                    .withOpacity(0.4),
+                blurRadius: 4,
+              ),
+            ],
+          ),
         ),
         const SizedBox(width: 16),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              count > 0 ? 'Sync Required' : 'All Clear',
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                t,
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
               ),
-            ),
-            Text(
-              '$count items waiting',
-              style: const TextStyle(
-                color: Colors.grey,
-                fontSize: 13,
+              const SizedBox(height: 2),
+              Text(
+                info,
+                style: TextStyle(
+                  color: Colors.white38,
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 0.5,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
+        ),
+        Icon(
+          p
+              ? Icons.cloud_upload_outlined
+              : Icons.check_circle_outline_rounded,
+          color: p ? pendingOrange : emeraldGreen,
+          size: 20,
+        ),
+      ],
+    ),
+  );
+
+  Widget _buildConnectivityCard(int count) => Container(
+    padding: const EdgeInsets.all(24),
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        colors: [surfaceDark, surfaceDark.withOpacity(0.8)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+      borderRadius: BorderRadius.circular(24),
+      border: Border.all(
+        color: (count > 0 ? pendingOrange : emeraldGreen)
+            .withOpacity(0.2),
+      ),
+    ),
+    child: Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color:
+                (count > 0 ? pendingOrange : emeraldGreen)
+                    .withOpacity(0.1),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Icon(
+            count > 0
+                ? Icons.cloud_off_rounded
+                : Icons.cloud_done_rounded,
+            color: count > 0 ? pendingOrange : emeraldGreen,
+            size: 32,
+          ),
+        ),
+        const SizedBox(width: 20),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                count > 0
+                    ? 'Sync Required'
+                    : 'Database Synced',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 18,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                count > 0
+                    ? '$count items awaiting upload'
+                    : 'All local data is backed up',
+                style: TextStyle(
+                  color: Colors.white54,
+                  fontSize: 13,
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     ),

@@ -5,34 +5,46 @@ class SyncStatusScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const Color primaryBlue = Color(0xFF2D4990);
-    const Color background = Color(0xFFF8F9FD);
+    // MATRIX THEME PALETTE
+    const Color bgDark = Color(0xFF0F172A);
+    const Color surfaceDark = Color(0xFF1E293B);
+    const Color emeraldGreen = Color(0xFF10B981);
+    const Color pendingOrange = Color(0xFFF59E0B);
+    const Color criticalRed = Color(0xFFEF4444);
 
     return Scaffold(
-      backgroundColor: background,
+      backgroundColor: bgDark,
       appBar: AppBar(
-        backgroundColor: background,
+        backgroundColor: bgDark,
         elevation: 0,
+        scrolledUnderElevation: 0,
+        leadingWidth: 70,
         leading: Padding(
           padding: const EdgeInsets.all(8.0),
-          child: CircleAvatar(
-            backgroundColor: Colors.white,
+          child: Container(
+            decoration: BoxDecoration(
+              color: surfaceDark,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: emeraldGreen.withOpacity(0.2),
+              ),
+            ),
             child: IconButton(
               icon: const Icon(
-                Icons.arrow_back,
-                color: Colors.black,
-                size: 20,
+                Icons.arrow_back_ios_new_rounded,
+                color: emeraldGreen,
+                size: 18,
               ),
               onPressed: () => Navigator.pop(context),
             ),
           ),
         ),
         title: const Text(
-          "Sync Status",
+          "Sync Protocol",
           style: TextStyle(
-            color: Colors.black,
-            fontWeight: FontWeight.w800,
-            fontSize: 22,
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+            fontSize: 20,
           ),
         ),
       ),
@@ -40,45 +52,52 @@ class SyncStatusScreen extends StatelessWidget {
         children: [
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(24),
               children: [
-                // Top Status Card
-                _buildOfflineHeader(),
-                const SizedBox(height: 30),
+                // Top Status Card (Offline Alert)
+                _buildOfflineHeader(
+                  surfaceDark,
+                  criticalRed,
+                ),
+                const SizedBox(height: 35),
 
                 // Pending Section
-                _buildSectionTitle("PENDING UPLOADS"),
+                _buildSectionTitle("PENDING DATA NODES"),
                 _buildSyncCard(
                   "Algebra Basics (Video)",
-                  "15 MB · Added 2h ago",
-                  Icons.cloud_upload_outlined,
-                  Colors.orangeAccent,
+                  "15 MB · Queued 2h ago",
+                  Icons.cloud_upload_rounded,
+                  pendingOrange,
+                  surfaceDark: surfaceDark,
                   isPending: true,
                 ),
                 _buildSyncCard(
                   "Quiz Results: Chapter 5",
-                  "0.2 MB · Added 1h ago",
-                  Icons.cloud_upload_outlined,
-                  Colors.orangeAccent,
+                  "0.2 MB · Queued 1h ago",
+                  Icons.cloud_upload_rounded,
+                  pendingOrange,
+                  surfaceDark: surfaceDark,
                   isPending: true,
                 ),
 
-                const SizedBox(height: 25),
+                const SizedBox(height: 30),
 
                 // Synced Section
-                _buildSectionTitle("RECENTLY SYNCED"),
+                _buildSectionTitle("VERIFIED ARCHIVE"),
                 _buildSyncCard(
                   "Photosynthesis Lesson",
-                  "Synced yesterday",
-                  Icons.check_circle_outline,
-                  Colors.green,
+                  "Verified yesterday",
+                  Icons.verified_user_rounded,
+                  emeraldGreen,
+                  surfaceDark: surfaceDark,
                   isPending: false,
                 ),
                 _buildSyncCard(
                   "Cell Division Diagram",
-                  "Synced 2 days ago",
-                  Icons.check_circle_outline,
-                  Colors.green,
+                  "Verified 2 days ago",
+                  Icons.verified_user_rounded,
+                  emeraldGreen,
+                  surfaceDark: surfaceDark,
                   isPending: false,
                 ),
               ],
@@ -86,22 +105,24 @@ class SyncStatusScreen extends StatelessWidget {
           ),
 
           // Bottom Sync Button
-          _buildSyncButton(primaryBlue),
+          _buildSyncButton(emeraldGreen, bgDark),
         ],
       ),
     );
   }
 
-  Widget _buildOfflineHeader() {
+  Widget _buildOfflineHeader(Color surface, Color red) {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: surface,
         borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: red.withOpacity(0.2)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.02),
-            blurRadius: 10,
+            color: Colors.black.withOpacity(0.2),
+            blurRadius: 15,
+            offset: const Offset(0, 8),
           ),
         ],
       ),
@@ -110,30 +131,31 @@ class SyncStatusScreen extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: Colors.red.shade50,
+              color: red.withOpacity(0.1),
               borderRadius: BorderRadius.circular(16),
             ),
             child: Icon(
               Icons.wifi_off_rounded,
-              color: Colors.red.shade400,
+              color: red,
               size: 28,
             ),
           ),
-          const SizedBox(width: 15),
+          const SizedBox(width: 18),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: const [
-              Text(
-                "Currently Offline",
+            children: [
+              const Text(
+                "Link Disconnected",
                 style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 18,
+                  color: Colors.white,
                 ),
               ),
               Text(
-                "2 items pending sync",
+                "2 nodes awaiting uplink",
                 style: TextStyle(
-                  color: Colors.grey,
+                  color: Colors.white.withOpacity(0.38),
                   fontSize: 13,
                 ),
               ),
@@ -146,14 +168,14 @@ class SyncStatusScreen extends StatelessWidget {
 
   Widget _buildSectionTitle(String title) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12, left: 4),
+      padding: const EdgeInsets.only(bottom: 16, left: 4),
       child: Text(
         title,
         style: const TextStyle(
-          color: Color(0xFF64748B),
+          color: Colors.white24,
           fontSize: 11,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 0.8,
+          fontWeight: FontWeight.w900,
+          letterSpacing: 1.5,
         ),
       ),
     );
@@ -164,24 +186,38 @@ class SyncStatusScreen extends StatelessWidget {
     String sub,
     IconData icon,
     Color color, {
+    required Color surfaceDark,
     required bool isPending,
   }) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: surfaceDark,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: isPending
-              ? Colors.orange.shade50
-              : Colors.transparent,
+              ? color.withOpacity(0.2)
+              : Colors.white.withOpacity(0.05),
         ),
       ),
       child: Row(
         children: [
-          Icon(Icons.circle, color: color, size: 10),
-          const SizedBox(width: 15),
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              color: color,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: color.withOpacity(0.4),
+                  blurRadius: 6,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 18),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -189,15 +225,16 @@ class SyncStatusScreen extends StatelessWidget {
                 Text(
                   title,
                   style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
-                    color: Color(0xFF1E293B),
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15,
+                    color: Colors.white,
                   ),
                 ),
+                const SizedBox(height: 2),
                 Text(
                   sub,
-                  style: const TextStyle(
-                    color: Colors.grey,
+                  style: TextStyle(
+                    color: Colors.white30,
                     fontSize: 12,
                   ),
                 ),
@@ -206,7 +243,7 @@ class SyncStatusScreen extends StatelessWidget {
           ),
           Icon(
             icon,
-            color: color.withOpacity(0.7),
+            color: color.withOpacity(0.8),
             size: 20,
           ),
         ],
@@ -214,32 +251,36 @@ class SyncStatusScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildSyncButton(Color color) {
+  Widget _buildSyncButton(Color emerald, Color bg) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 10, 20, 40),
-      decoration: const BoxDecoration(color: Colors.white),
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 40),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [bg.withOpacity(0.0), bg],
+        ),
+      ),
       child: ElevatedButton.icon(
         onPressed: () {},
-        icon: const Icon(
-          Icons.sync,
-          color: Colors.white,
-          size: 20,
-        ),
+        icon: const Icon(Icons.sync_rounded, size: 22),
         label: const Text(
-          "Sync Now",
+          "INITIALIZE SYNC",
           style: TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w900,
             fontSize: 16,
+            letterSpacing: 1,
           ),
         ),
         style: ElevatedButton.styleFrom(
-          backgroundColor: color,
-          minimumSize: const Size(double.infinity, 58),
+          backgroundColor: emerald,
+          foregroundColor: bg,
+          minimumSize: const Size(double.infinity, 64),
+          elevation: 8,
+          shadowColor: emerald.withOpacity(0.4),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(20),
           ),
-          elevation: 0,
         ),
       ),
     );

@@ -5,86 +5,107 @@ class MyProgressScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const Color background = Color(0xFFF8F9FD);
-    const Color primaryBlue = Color(0xFF2D4990);
+    // MATRIX THEME PALETTE
+    const Color bgDark = Color(0xFF0F172A);
+    const Color surfaceDark = Color(0xFF1E293B);
+    const Color emeraldGreen = Color(0xFF10B981);
 
     return Scaffold(
-      backgroundColor: background,
+      backgroundColor: bgDark,
       appBar: AppBar(
-        backgroundColor: background,
+        backgroundColor: bgDark,
         elevation: 0,
+        scrolledUnderElevation: 0,
+        leadingWidth: 70,
         leading: Padding(
           padding: const EdgeInsets.all(8.0),
-          child: CircleAvatar(
-            backgroundColor: Colors.white,
+          child: Container(
+            decoration: BoxDecoration(
+              color: surfaceDark,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: emeraldGreen.withOpacity(0.2),
+              ),
+            ),
             child: IconButton(
               icon: const Icon(
-                Icons.arrow_back,
-                color: Colors.black,
-                size: 20,
+                Icons.arrow_back_ios_new_rounded,
+                color: emeraldGreen,
+                size: 18,
               ),
               onPressed: () => Navigator.pop(context),
             ),
           ),
         ),
         title: const Text(
-          "My Progress",
+          "Performance Terminal",
           style: TextStyle(
-            color: Colors.black,
-            fontWeight: FontWeight.w800,
-            fontSize: 22,
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+            fontSize: 20,
           ),
         ),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Top Stats Row
+            // Top Stats Row (Cyber Analytics Style)
             Row(
               children: [
                 Expanded(
                   child: _buildStatCard(
-                    "5",
-                    "Quizzes",
-                    primaryBlue,
+                    "05",
+                    "QUZZES",
+                    emeraldGreen,
+                    surfaceDark,
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: _buildStatCard(
                     "82%",
-                    "Avg Score",
-                    Colors.green,
+                    "AVG SCORE",
+                    const Color(0xFF3B82F6), // Neon Blue
+                    surfaceDark,
                   ),
                 ),
                 const SizedBox(width: 12),
-                Expanded(child: _buildTrophyCard()),
+                Expanded(
+                  child: _buildTrophyCard(
+                    surfaceDark,
+                    emeraldGreen,
+                  ),
+                ),
               ],
             ),
-            const SizedBox(height: 30),
+            const SizedBox(height: 40),
 
-            // Recent Quizzes Section
-            const Text(
-              "Recent Quizzes",
+            // Section Label
+            Text(
+              "HISTORICAL DATA NODES",
               style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFF1E293B),
+                color: emeraldGreen.withOpacity(0.7),
+                fontSize: 11,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 2,
               ),
             ),
-            const SizedBox(height: 15),
+            const SizedBox(height: 16),
 
-            // Container for Quiz List
+            // Container for Quiz List (Slate Surface)
             Container(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(24),
+                color: surfaceDark,
+                borderRadius: BorderRadius.circular(28),
+                border: Border.all(
+                  color: Colors.white.withOpacity(0.05),
+                ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.03),
+                    color: Colors.black.withOpacity(0.2),
                     blurRadius: 15,
                     offset: const Offset(0, 8),
                   ),
@@ -94,30 +115,31 @@ class MyProgressScreen extends StatelessWidget {
                 children: [
                   _buildQuizItem(
                     "Chapter 5 Review",
-                    "Science • 8/10",
-                    "8",
+                    "Science · 04/04/26",
+                    "8/10",
                     "80%",
-                    Colors.green,
+                    emeraldGreen,
                   ),
-                  const Divider(height: 30, thickness: 0.5),
+                  _buildDivider(),
                   _buildQuizItem(
                     "Math Pop Quiz",
-                    "Math • 9/10",
-                    "9",
+                    "Calculus · 02/04/26",
+                    "9/10",
                     "90%",
-                    primaryBlue,
+                    const Color(0xFF3B82F6),
                   ),
-                  const Divider(height: 30, thickness: 0.5),
+                  _buildDivider(),
                   _buildQuizItem(
                     "History Dates",
-                    "History • 7/10",
-                    "7",
+                    "WWII Module · 30/03/26",
+                    "7/10",
                     "70%",
-                    Colors.orange,
+                    const Color(0xFFF59E0B), // Amber
                   ),
                 ],
               ),
             ),
+            const SizedBox(height: 30),
           ],
         ),
       ),
@@ -128,19 +150,16 @@ class MyProgressScreen extends StatelessWidget {
     String value,
     String label,
     Color color,
+    Color surface,
   ) {
     return Container(
-      height: 100,
+      height: 110,
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: surface,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: Colors.white.withOpacity(0.05),
+        ),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -149,17 +168,24 @@ class MyProgressScreen extends StatelessWidget {
             value,
             style: TextStyle(
               fontSize: 28,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w900,
               color: color,
+              shadows: [
+                Shadow(
+                  color: color.withOpacity(0.5),
+                  blurRadius: 10,
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 4),
           Text(
             label,
-            style: TextStyle(
-              fontSize: 12,
-              color: Colors.grey.shade500,
-              fontWeight: FontWeight.w500,
+            style: const TextStyle(
+              fontSize: 10,
+              color: Colors.white38,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 1,
             ),
           ),
         ],
@@ -167,31 +193,30 @@ class MyProgressScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildTrophyCard() {
+  Widget _buildTrophyCard(Color surface, Color emerald) {
     return Container(
-      height: 100,
+      height: 110,
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: surface,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: emerald.withOpacity(0.2)),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Text("🏆", style: TextStyle(fontSize: 24)),
-          const SizedBox(height: 4),
-          Text(
-            "Top 10%",
+          Icon(
+            Icons.emoji_events_rounded,
+            color: emerald,
+            size: 30,
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            "TOP 10%",
             style: TextStyle(
-              fontSize: 12,
-              color: Colors.grey.shade500,
-              fontWeight: FontWeight.w500,
+              fontSize: 10,
+              color: Colors.white70,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 1,
             ),
           ),
         ],
@@ -202,63 +227,81 @@ class MyProgressScreen extends StatelessWidget {
   Widget _buildQuizItem(
     String title,
     String sub,
-    String scoreNum,
-    String percentage,
+    String score,
+    String pct,
     Color color,
   ) {
-    return Row(
-      children: [
-        Container(
-          height: 45,
-          width: 45,
-          decoration: BoxDecoration(
-            color: color.withOpacity(0.08),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Center(
-            child: Text(
-              scoreNum,
-              style: TextStyle(
-                color: color,
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          // Score badge
+          Container(
+            height: 48,
+            width: 48,
+            decoration: BoxDecoration(
+              color: color.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: color.withOpacity(0.2),
+              ),
+            ),
+            child: Center(
+              child: Text(
+                score,
+                style: TextStyle(
+                  color: color,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13,
+                ),
               ),
             ),
           ),
-        ),
-        const SizedBox(width: 15),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 15,
-                  color: Color(0xFF1E293B),
+          const SizedBox(width: 16),
+          // Info
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15,
+                    color: Colors.white,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                sub,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Colors.grey.shade500,
+                const SizedBox(height: 2),
+                Text(
+                  sub,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Colors.white30,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-        Text(
-          percentage,
-          style: TextStyle(
-            color: color,
-            fontWeight: FontWeight.bold,
-            fontSize: 15,
+          // Percentage
+          Text(
+            pct,
+            style: TextStyle(
+              color: color,
+              fontWeight: FontWeight.w900,
+              fontSize: 15,
+              letterSpacing: 0.5,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDivider() {
+    return Divider(
+      height: 32,
+      thickness: 1,
+      color: Colors.white.withOpacity(0.03),
     );
   }
 }

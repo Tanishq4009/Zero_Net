@@ -13,6 +13,11 @@ import 'create_lesson.dart';
 class TeacherDashboard extends StatelessWidget {
   const TeacherDashboard({super.key});
 
+  // Theme Colors
+  final Color bgDark = const Color(0xFF0F172A);
+  final Color surfaceDark = const Color(0xFF1E293B);
+  final Color emeraldGreen = const Color(0xFF10B981);
+
   Future<Map<String, int>> _getStats() async {
     final db = ContentDatabase.instance;
     final allLessons = await db.getAllLessonsWithContent();
@@ -44,21 +49,20 @@ class TeacherDashboard extends StatelessWidget {
         final bool hasPendingSync = stats['unsynced']! > 0;
 
         return Scaffold(
-          backgroundColor: const Color(0xFFF8F9FD),
+          backgroundColor: bgDark,
           floatingActionButton: FloatingActionButton(
-            // Yahan se Quiz Library bhejna better hai, taaki user quiz select kare
             onPressed: () => Navigator.push(
               context,
               MaterialPageRoute(
                 builder: (c) => const QuizLibraryScreen(),
               ),
             ),
-            backgroundColor: const Color(0xFF2D4990),
-            elevation: 4,
+            backgroundColor: emeraldGreen,
+            elevation: 8,
             shape: const CircleBorder(),
-            child: const Icon(
-              Icons.play_arrow,
-              color: Colors.white,
+            child: Icon(
+              Icons.play_arrow_rounded,
+              color: bgDark,
               size: 35,
             ),
           ),
@@ -73,36 +77,37 @@ class TeacherDashboard extends StatelessWidget {
                     CrossAxisAlignment.start,
                 children: [
                   _buildHeader(context, hasPendingSync),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 25),
                   if (hasPendingSync)
                     _buildActionBanner(
                       context,
                       stats['unsynced']!,
                     ),
                   const SizedBox(height: 25),
+
                   GridView.count(
                     shrinkWrap: true,
                     physics:
                         const NeverScrollableScrollPhysics(),
                     crossAxisCount: 2,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 12,
-                    childAspectRatio: 1.3,
+                    crossAxisSpacing: 15,
+                    mainAxisSpacing: 15,
+                    childAspectRatio: 1.2,
                     children: [
                       _buildNavCard(
                         context,
-                        Icons.insert_drive_file_outlined,
+                        Icons.edit_document,
                         'Create Lesson',
-                        'PDF, video & notes',
+                        'PDF & Video',
                         Colors.blue,
                         const CreateLessonScreen(),
                       ),
                       _buildNavCard(
                         context,
-                        Icons.help_outline,
+                        Icons.quiz_outlined,
                         'Create Quiz',
-                        'MCQ, T/F & more',
-                        Colors.green,
+                        'MCQ & T/F',
+                        emeraldGreen,
                         const CreateQuizScreen(),
                       ),
                       _buildNavCard(
@@ -110,29 +115,28 @@ class TeacherDashboard extends StatelessWidget {
                         Icons.sensors,
                         'Host Quiz',
                         'Local Wi-Fi',
-                        Colors.indigo,
-                        // Quick Host ke liye 0/Default Quiz pass kar raha hoon
-                        const QuizSelectionScreen()
+                        Colors.indigoAccent,
+                        const QuizSelectionScreen(),
                       ),
                       _buildNavCard(
                         context,
-                        Icons.format_list_bulleted_rounded,
+                        Icons.library_books_outlined,
                         'Lessons',
                         '${stats['lessons']} saved',
-                        Colors.purple,
+                        Colors.purpleAccent,
                         const LessonLibraryScreen(),
                       ),
                       _buildNavCard(
                         context,
-                        Icons.assignment_outlined,
+                        Icons.assignment_turned_in_outlined,
                         'Quizzes',
                         '${stats['quizzes']} saved',
-                        Colors.orange,
+                        Colors.orangeAccent,
                         const QuizLibraryScreen(),
                       ),
                       _buildNavCard(
                         context,
-                        Icons.sync,
+                        Icons.sync_problem,
                         'Sync',
                         '${stats['unsynced']} items',
                         hasPendingSync
@@ -143,7 +147,10 @@ class TeacherDashboard extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 25),
-                  _QuickHostBanner(),
+                  _QuickHostBanner(
+                    emeraldGreen: emeraldGreen,
+                    surfaceDark: surfaceDark,
+                  ),
                 ],
               ),
             ),
@@ -162,22 +169,24 @@ class TeacherDashboard extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        const Column(
+        Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               'TEACHER',
               style: TextStyle(
-                color: Color(0xFF2D4990),
+                color: emeraldGreen,
                 fontWeight: FontWeight.bold,
-                letterSpacing: 1.2,
+                letterSpacing: 2,
+                fontSize: 12,
               ),
             ),
-            Text(
+            const Text(
               'Dashboard',
               style: TextStyle(
-                fontSize: 28,
+                fontSize: 32,
                 fontWeight: FontWeight.bold,
+                color: Colors.white,
               ),
             ),
           ],
@@ -186,16 +195,16 @@ class TeacherDashboard extends StatelessWidget {
           children: [
             _iconBadge(
               context,
-              Icons.wifi,
-              hasPendingSync ? Colors.orange : Colors.green,
+              Icons.wifi_tethering,
+              hasPendingSync ? Colors.orange : emeraldGreen,
               const SyncStatusScreen(),
               hasPendingSync,
             ),
             const SizedBox(width: 12),
             _iconBadge(
               context,
-              Icons.settings_outlined,
-              Colors.grey,
+              Icons.settings_rounded,
+              Colors.white60,
               const SettingsScreen(),
               false,
             ),
@@ -210,15 +219,12 @@ class TeacherDashboard extends StatelessWidget {
     int count,
   ) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: 8,
-      ),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.redAccent.withAlpha(20),
-        borderRadius: BorderRadius.circular(12),
+        color: Colors.redAccent.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: Colors.redAccent.withAlpha(60),
+          color: Colors.redAccent.withOpacity(0.3),
         ),
       ),
       child: Row(
@@ -226,16 +232,15 @@ class TeacherDashboard extends StatelessWidget {
           const Icon(
             Icons.error_outline,
             color: Colors.redAccent,
-            size: 20,
+            size: 24,
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              'Action Required: $count items unsynced',
+              '$count items need syncing',
               style: const TextStyle(
                 color: Colors.redAccent,
                 fontWeight: FontWeight.w600,
-                fontSize: 13,
               ),
             ),
           ),
@@ -247,11 +252,10 @@ class TeacherDashboard extends StatelessWidget {
               ),
             ),
             child: const Text(
-              'SYNC NOW',
+              'SYNC',
               style: TextStyle(
                 color: Colors.redAccent,
                 fontWeight: FontWeight.bold,
-                fontSize: 12,
               ),
             ),
           ),
@@ -265,7 +269,7 @@ class TeacherDashboard extends StatelessWidget {
     IconData icon,
     String title,
     String subtitle,
-    Color color,
+    Color accentColor,
     Widget screen,
   ) {
     return GestureDetector(
@@ -276,38 +280,31 @@ class TeacherDashboard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withAlpha(15),
-              blurRadius: 10,
-            ),
-          ],
+          color: surfaceDark,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(
+            color: Colors.white.withOpacity(0.05),
+          ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: color.withAlpha(20),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(icon, color: color, size: 22),
-            ),
+            Icon(icon, color: accentColor, size: 28),
             const Spacer(),
             Text(
               title,
               style: const TextStyle(
                 fontWeight: FontWeight.bold,
-                fontSize: 14,
+                fontSize: 15,
+                color: Colors.white,
               ),
             ),
+            const SizedBox(height: 4),
             Text(
               subtitle,
-              style: const TextStyle(
-                color: Colors.grey,
+              style: TextStyle(
+                color: Colors.white38,
                 fontSize: 11,
               ),
             ),
@@ -319,29 +316,30 @@ class TeacherDashboard extends StatelessWidget {
 
   Widget _buildBottomNav(BuildContext context) {
     return BottomAppBar(
+      height: 70,
       shape: const CircularNotchedRectangle(),
-      notchMargin: 10,
-      color: Colors.white,
+      notchMargin: 12,
+      color: surfaceDark,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
           _navItem(Icons.grid_view_rounded, "Home", true),
           _navItemWithClick(
             context,
-            Icons.book_outlined,
-            "Lessons",
+            Icons.book_rounded,
+            "Library",
             const LessonLibraryScreen(),
           ),
           const SizedBox(width: 40),
           _navItemWithClick(
             context,
-            Icons.assignment_outlined,
-            "Quizzes",
+            Icons.assignment_rounded,
+            "Quiz",
             const QuizLibraryScreen(),
           ),
           _navItemWithClick(
             context,
-            Icons.person_outline,
+            Icons.person_rounded,
             "Profile",
             const SettingsScreen(),
           ),
@@ -374,19 +372,14 @@ class TeacherDashboard extends StatelessWidget {
     children: [
       Icon(
         icon,
-        color: active
-            ? const Color(0xFF2D4990)
-            : Colors.grey.shade400,
-        size: 22,
+        color: active ? emeraldGreen : Colors.white24,
+        size: 24,
       ),
-      const SizedBox(height: 4),
       Text(
         label,
         style: TextStyle(
           fontSize: 10,
-          color: active
-              ? const Color(0xFF2D4990)
-              : Colors.grey.shade400,
+          color: active ? emeraldGreen : Colors.white24,
         ),
       ),
     ],
@@ -407,29 +400,27 @@ class TeacherDashboard extends StatelessWidget {
       child: Stack(
         children: [
           Container(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(10),
-              boxShadow: const [
-                BoxShadow(
-                  color: Colors.black12,
-                  blurRadius: 4,
-                ),
-              ],
+              color: surfaceDark,
+              borderRadius: BorderRadius.circular(15),
             ),
-            child: Icon(icon, color: color, size: 20),
+            child: Icon(icon, color: color, size: 22),
           ),
           if (showDot)
             Positioned(
               right: 2,
               top: 2,
               child: Container(
-                width: 8,
-                height: 8,
-                decoration: const BoxDecoration(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
                   color: Colors.red,
                   shape: BoxShape.circle,
+                  border: Border.all(
+                    width: 2,
+                    color: Colors.black,
+                  ),
                 ),
               ),
             ),
@@ -440,36 +431,52 @@ class TeacherDashboard extends StatelessWidget {
 }
 
 class _QuickHostBanner extends StatelessWidget {
+  final Color emeraldGreen;
+  final Color surfaceDark;
+  const _QuickHostBanner({
+    required this.emeraldGreen,
+    required this.surfaceDark,
+  });
+
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(20),
+        gradient: LinearGradient(
+          colors: [
+            surfaceDark,
+            const Color(0xFF1E293B).withOpacity(0.5),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: emeraldGreen.withOpacity(0.2),
+        ),
       ),
       child: Row(
         children: [
-          const CircleAvatar(
-            backgroundColor: Colors.white10,
-            child: Icon(Icons.bolt, color: Colors.blue),
+          CircleAvatar(
+            backgroundColor: emeraldGreen.withOpacity(0.1),
+            child: Icon(Icons.bolt, color: emeraldGreen),
           ),
-          const SizedBox(width: 12),
-          const Expanded(
+          const SizedBox(width: 15),
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                const Text(
                   'Quick Host',
                   style: TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.bold,
+                    fontSize: 16,
                   ),
                 ),
                 Text(
-                  'Start a quiz session now',
+                  'Instant Wi-Fi quiz session',
                   style: TextStyle(
-                    color: Colors.white70,
+                    color: Colors.white.withOpacity(0.5),
                     fontSize: 12,
                   ),
                 ),
@@ -482,19 +489,20 @@ class _QuickHostBanner extends StatelessWidget {
               MaterialPageRoute(
                 builder: (c) => const HostQuizScreen(
                   quizId: 0,
-                  quizTitle: "Quick Host",
+                  quizTitle: "Quick Session",
                 ),
               ),
             ),
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.green,
+              backgroundColor: emeraldGreen,
+              foregroundColor: const Color(0xFF0F172A),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(12),
               ),
             ),
             child: const Text(
-              'Go',
-              style: TextStyle(color: Colors.white),
+              'GO',
+              style: TextStyle(fontWeight: FontWeight.bold),
             ),
           ),
         ],

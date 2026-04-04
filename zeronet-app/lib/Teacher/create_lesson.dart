@@ -2,7 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as p;
-import 'package:zero_net_final/Teacher/file_selection.dart'; // Tera FileService logic
+import 'package:zero_net_final/Teacher/file_selection.dart';
 import 'package:zero_net_final/Teacher/white_board.dart';
 import 'package:zero_net_final/content_database.dart';
 
@@ -28,11 +28,13 @@ class _CreateLessonScreenState
   File? _attachedFile;
   String? _attachedFileName;
 
-  // Theme Colors
-  final Color primaryBlue = const Color(0xFF2D4990);
-  final Color lightBlueBg = const Color(0xFFF0F4FF);
+  // THEME COLORS (Consistent Matrix Theme)
+  final Color bgDark = const Color(0xFF0F172A);
+  final Color surfaceDark = const Color(0xFF1E293B);
+  final Color emeraldGreen = const Color(0xFF10B981);
+  final Color textSecondary = Colors.white38;
 
-  // --- Logic: File Picking (PDF/Video) ---
+  // --- Logic: File Picking (UNCHANGED) ---
   Future<void> _handleFilePick(
     FileType type,
     int selectionIndex,
@@ -50,7 +52,7 @@ class _CreateLessonScreenState
     }
   }
 
-  // --- Logic: Database Save ---
+  // --- Logic: Database Save (UNCHANGED) ---
   void _saveLesson() async {
     if (_titleController.text.trim().isEmpty) {
       _showSnackBar("Please enter a lesson title!");
@@ -67,7 +69,6 @@ class _CreateLessonScreenState
     if (_selectedContent == 2) contentType = "Video";
     if (_selectedContent == 3) contentType = "Draw";
 
-    // DB save call
     await ContentDatabase.instance.saveFullLesson(
       title: _titleController.text.trim(),
       subject: _selectedSubject,
@@ -76,16 +77,24 @@ class _CreateLessonScreenState
       notes: _notesController.text.trim(),
     );
 
-    _showSnackBar("Lesson Saved Locally!");
+    _showSnackBar("Lesson Initialized Successfully!");
     Navigator.pop(context);
   }
 
   void _showSnackBar(String msg) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(msg),
-        backgroundColor: primaryBlue,
+        content: Text(
+          msg,
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        backgroundColor: emeraldGreen,
         behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+        ),
       ),
     );
   }
@@ -93,117 +102,149 @@ class _CreateLessonScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FD),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        title: Text(
-          "Create Lesson",
-          style: TextStyle(
-            color: Colors.black,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        iconTheme: IconThemeData(color: Colors.black),
-      ),
+      backgroundColor: bgDark,
+      appBar: _buildAppBar(),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildSectionTitle('LESSON TITLE'),
-            const SizedBox(height: 8),
+            _buildSectionLabel('LESSON DATA TITLE'),
+            const SizedBox(height: 10),
             _buildTextField(
-              hintText: 'e.g. Intro to Hardware',
+              hintText: 'e.g. Intro to Hardware v1.0',
               controller: _titleController,
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 30),
 
-            _buildSectionTitle('SUBJECT'),
-            const SizedBox(height: 8),
+            _buildSectionLabel(
+              'KNOWLEDGE DOMAIN (SUBJECT)',
+            ),
+            const SizedBox(height: 10),
             _buildDropdownField(),
-            const SizedBox(height: 24),
+            const SizedBox(height: 30),
 
-            _buildSectionTitle('UPLOAD CONTENT'),
-            const SizedBox(height: 12),
+            _buildSectionLabel('CONTENT INITIALIZATION'),
+            const SizedBox(height: 15),
             Row(
               mainAxisAlignment:
                   MainAxisAlignment.spaceBetween,
               children: [
                 _contentTile(
-                  Icons.picture_as_pdf,
+                  Icons.picture_as_pdf_rounded,
                   'PDF',
                   1,
-                  Colors.red,
+                  Colors.redAccent,
                   FileType.custom,
                 ),
                 _contentTile(
-                  Icons.videocam,
+                  Icons.videocam_rounded,
                   'Video',
                   2,
-                  Colors.blue,
+                  Colors.blueAccent,
                   FileType.video,
                 ),
                 _contentTile(
-                  Icons.brush,
-                  'Draw',
+                  Icons.brush_rounded,
+                  'Darkboard',
                   3,
-                  Colors.purple,
+                  Colors.purpleAccent,
                   null,
                 ),
               ],
             ),
 
-            // File Preview Area
+            // File Preview Area (Neon Styled)
             if (_attachedFile != null) _buildFilePreview(),
 
-            const SizedBox(height: 24),
-            _buildSectionTitle('NOTES'),
-            const SizedBox(height: 8),
+            const SizedBox(height: 30),
+            _buildSectionLabel('INSTRUCTOR NOTES'),
+            const SizedBox(height: 10),
             _buildTextField(
-              hintText: 'Add instructions for students...',
+              hintText:
+                  'Enter secure instructions for clients...',
               maxLines: 4,
               controller: _notesController,
             ),
-            const SizedBox(height: 32),
+            const SizedBox(height: 40),
 
             ElevatedButton(
               onPressed: _saveLesson,
               style: ElevatedButton.styleFrom(
-                backgroundColor: primaryBlue,
+                backgroundColor: emeraldGreen,
+                foregroundColor: bgDark,
                 minimumSize: const Size(
                   double.infinity,
-                  55,
+                  60,
                 ),
+                elevation: 8,
+                shadowColor: emeraldGreen.withOpacity(0.4),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(16),
                 ),
               ),
               child: const Text(
-                "SAVE LESSON",
+                "SAVE DATA NODE",
                 style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.5,
                   fontSize: 16,
                 ),
               ),
             ),
+            const SizedBox(height: 20),
           ],
         ),
       ),
     );
   }
 
-  // --- WIDGET COMPONENTS ---
+  // --- UI COMPONENTS ---
 
-  Widget _buildSectionTitle(String title) {
+  PreferredSizeWidget _buildAppBar() {
+    return AppBar(
+      backgroundColor: bgDark,
+      elevation: 0,
+      leadingWidth: 70,
+      leading: Padding(
+        padding: const EdgeInsets.all(8.0),
+        child: Container(
+          decoration: BoxDecoration(
+            color: surfaceDark,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: emeraldGreen.withOpacity(0.2),
+            ),
+          ),
+          child: IconButton(
+            icon: Icon(
+              Icons.arrow_back_ios_new_rounded,
+              color: emeraldGreen,
+              size: 18,
+            ),
+            onPressed: () => Navigator.pop(context),
+          ),
+        ),
+      ),
+      title: const Text(
+        "Initialize Lesson",
+        style: TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.bold,
+          fontSize: 20,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSectionLabel(String label) {
     return Text(
-      title,
-      style: const TextStyle(
-        fontSize: 12,
-        fontWeight: FontWeight.bold,
-        color: Colors.blueGrey,
-        letterSpacing: 1.1,
+      label,
+      style: TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w900,
+        color: emeraldGreen.withOpacity(0.7),
+        letterSpacing: 1.5,
       ),
     );
   }
@@ -236,35 +277,49 @@ class _CreateLessonScreenState
           _handleFilePick(type!, index);
         }
       },
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
         width: (MediaQuery.of(context).size.width - 64) / 3,
-        padding: const EdgeInsets.symmetric(vertical: 16),
+        padding: const EdgeInsets.symmetric(vertical: 20),
         decoration: BoxDecoration(
-          color: isSelected ? lightBlueBg : Colors.white,
-          borderRadius: BorderRadius.circular(12),
+          color: isSelected
+              ? emeraldGreen.withOpacity(0.1)
+              : surfaceDark,
+          borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: isSelected
-                ? primaryBlue
-                : Colors.grey.withAlpha(30),
-            width: isSelected ? 2 : 1,
+                ? emeraldGreen
+                : Colors.white.withOpacity(0.05),
+            width: isSelected ? 1.5 : 1,
           ),
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: emeraldGreen.withOpacity(0.1),
+                    blurRadius: 10,
+                  ),
+                ]
+              : null,
         ),
         child: Column(
           children: [
             Icon(
               icon,
-              color: isSelected ? primaryBlue : color,
-              size: 28,
+              color: isSelected
+                  ? emeraldGreen
+                  : color.withOpacity(0.7),
+              size: 30,
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             Text(
-              label,
+              label.toUpperCase(),
               style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
+                fontSize: 10,
+                fontWeight: FontWeight.w900,
                 color: isSelected
-                    ? primaryBlue
-                    : Colors.black87,
+                    ? emeraldGreen
+                    : Colors.white60,
+                letterSpacing: 1,
               ),
             ),
           ],
@@ -277,27 +332,28 @@ class _CreateLessonScreenState
     IconData previewIcon = _selectedContent == 1
         ? Icons.picture_as_pdf
         : (_selectedContent == 2
-              ? Icons.play_circle
-              : Icons.brush);
+              ? Icons.play_circle_filled_rounded
+              : Icons.draw_rounded);
 
     return Container(
-      margin: const EdgeInsets.only(top: 16),
-      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.only(top: 20),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
+        color: Colors.black.withOpacity(0.2),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: Colors.green.withAlpha(50),
+          color: emeraldGreen.withOpacity(0.3),
         ),
       ),
       child: Row(
         children: [
-          Icon(previewIcon, color: primaryBlue),
-          const SizedBox(width: 12),
+          Icon(previewIcon, color: emeraldGreen, size: 24),
+          const SizedBox(width: 15),
           Expanded(
             child: Text(
               _attachedFileName ?? "",
               style: const TextStyle(
+                color: Colors.white,
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
               ),
@@ -306,9 +362,9 @@ class _CreateLessonScreenState
           ),
           IconButton(
             icon: const Icon(
-              Icons.cancel,
-              color: Colors.grey,
-              size: 22,
+              Icons.cancel_rounded,
+              color: Colors.white24,
+              size: 20,
             ),
             onPressed: () => setState(() {
               _attachedFile = null;
@@ -328,23 +384,28 @@ class _CreateLessonScreenState
     return TextField(
       controller: controller,
       maxLines: maxLines,
+      style: const TextStyle(color: Colors.white),
       decoration: InputDecoration(
         hintText: hintText,
+        hintStyle: const TextStyle(color: Colors.white24),
         filled: true,
-        fillColor: Colors.white,
+        fillColor: Colors.black.withOpacity(0.2),
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 12,
+          horizontal: 20,
+          vertical: 18,
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(16),
           borderSide: BorderSide(
-            color: Colors.grey.withAlpha(30),
+            color: Colors.white.withOpacity(0.05),
           ),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: primaryBlue),
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(
+            color: emeraldGreen,
+            width: 1.5,
+          ),
         ),
       ),
     );
@@ -352,25 +413,35 @@ class _CreateLessonScreenState
 
   Widget _buildDropdownField() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 20),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
+        color: Colors.black.withOpacity(0.2),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: Colors.grey.withAlpha(30),
+          color: Colors.white.withOpacity(0.05),
         ),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButtonFormField<String>(
-          initialValue: _selectedSubject,
-          decoration: InputDecoration(
+          dropdownColor: surfaceDark,
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+          ),
+          value: _selectedSubject,
+          decoration: const InputDecoration(
             border: InputBorder.none,
           ),
           items: ['Science', 'Maths', 'History', 'Art']
               .map(
                 (s) => DropdownMenuItem(
                   value: s,
-                  child: Text(s),
+                  child: Text(
+                    s,
+                    style: const TextStyle(
+                      color: Colors.white,
+                    ),
+                  ),
                 ),
               )
               .toList(),

@@ -7,21 +7,29 @@ import 'package:zero_net_final/Student/sync_status.dart';
 class StudentDashboard extends StatelessWidget {
   const StudentDashboard({super.key});
 
+  // MATRIX THEME PALETTE
+  final Color bgDark = const Color(0xFF0F172A);
+  final Color surfaceDark = const Color(0xFF1E293B);
+  final Color emeraldGreen = const Color(0xFF10B981);
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FD),
+      backgroundColor: bgDark,
       appBar: _buildAppBar(),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 1. Join Quiz Banner - Passing context here
+            // 1. Join Quiz Banner (The Main Uplink)
             _buildJoinQuizBanner(context),
-            const SizedBox(height: 25),
+            const SizedBox(height: 30),
 
-            // 2. Dashboard Grid
+            _buildSectionLabel("SYSTEM MODULES"),
+            const SizedBox(height: 15),
+
+            // 2. Dashboard Grid (Terminal Nodes)
             GridView.count(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
@@ -33,37 +41,39 @@ class StudentDashboard extends StatelessWidget {
                 _buildClickableCard(
                   context,
                   const LessonLibrary(),
-                  Icons.menu_book_outlined,
+                  Icons.terminal_rounded,
                   'View Lessons',
-                  '3 available',
-                  Colors.deepPurpleAccent,
+                  '3 nodes available',
+                  Colors.blueAccent,
                 ),
                 _buildClickableCard(
                   context,
                   const MyProgressScreen(),
-                  Icons.emoji_events_outlined,
-                  'Progress',
-                  '82% avg score',
-                  Colors.orangeAccent,
+                  Icons.analytics_outlined,
+                  'My Progress',
+                  '82% efficiency',
+                  emeraldGreen,
                 ),
                 _buildClickableCard(
                   context,
                   const SyncStatusScreen(),
-                  Icons.sync_rounded,
+                  Icons.sync_alt_rounded,
                   'Sync Status',
-                  'All synced ✓',
-                  Colors.tealAccent.shade700,
+                  'Link secure ✓',
+                  const Color(0xFFF59E0B), // Amber
                 ),
                 _buildClickableCard(
                   context,
-                  const LessonLibrary(), // Placeholder for Settings
-                  Icons.settings_outlined,
+                  const LessonLibrary(), // Placeholder
+                  Icons.settings_suggest_rounded,
                   'Settings',
-                  'Profile & prefs',
+                  'System prefs',
                   Colors.blueGrey,
                 ),
               ],
             ),
+            const SizedBox(height: 25),
+            _buildSecurityNotice(),
           ],
         ),
       ),
@@ -75,130 +85,149 @@ class StudentDashboard extends StatelessWidget {
 
   PreferredSizeWidget _buildAppBar() {
     return AppBar(
-      backgroundColor: Colors.transparent,
+      backgroundColor: bgDark,
       elevation: 0,
       title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            "STUDENT",
+            "STUDENT TERMINAL",
             style: TextStyle(
-              fontSize: 12,
-              letterSpacing: 1.2,
-              color: Colors.green.shade700,
-              fontWeight: FontWeight.bold,
+              fontSize: 11,
+              letterSpacing: 2,
+              color: emeraldGreen,
+              fontWeight: FontWeight.w900,
             ),
           ),
           const Text(
             "My Classroom",
             style: TextStyle(
-              fontSize: 22,
+              fontSize: 24,
               fontWeight: FontWeight.bold,
-              color: Color(0xFF1E293B),
+              color: Colors.white,
             ),
           ),
         ],
       ),
       actions: [
         _buildCircleAction(
-          Icons.wifi_rounded,
-          Colors.green.shade50,
-          Colors.green,
+          Icons.wifi_tethering_rounded,
+          emeraldGreen,
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 12),
         _buildCircleAction(
-          Icons.settings_outlined,
-          Colors.grey.shade100,
-          Colors.grey.shade600,
+          Icons.notifications_none_rounded,
+          Colors.white38,
         ),
         const SizedBox(width: 20),
       ],
     );
   }
 
-  Widget _buildCircleAction(
-    IconData icon,
-    Color bg,
-    Color iconColor,
-  ) {
+  Widget _buildCircleAction(IconData icon, Color color) {
     return Container(
-      padding: const EdgeInsets.all(8),
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(12),
+        color: surfaceDark,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withOpacity(0.1)),
       ),
-      child: Icon(icon, color: iconColor, size: 22),
+      child: Icon(icon, color: color, size: 20),
     );
   }
 
-  // FIXED: Added BuildContext as parameter
   Widget _buildJoinQuizBanner(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(0xFF2D4990),
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: InkWell(
-        // Using InkWell for better feedback
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => const JoinQuizScreen(),
-            ),
-          );
-        },
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.15),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: const Icon(
-                Icons.bolt,
-                color: Colors.white,
-                size: 30,
-              ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment:
-                    CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    "Join Quiz",
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  Text(
-                    "Connect to teacher's session",
-                    style: TextStyle(
-                      color: Colors.white.withOpacity(0.7),
-                      fontSize: 13,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(
-              Icons.chevron_right,
-              color: Colors.white,
-              size: 28,
-            ),
+        gradient: LinearGradient(
+          colors: [
+            const Color(0xFF2D4990),
+            const Color(0xFF1E293B),
           ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(28),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF2D4990).withOpacity(0.3),
+            blurRadius: 20,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(28),
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) =>
+                    const JoinQuizScreen(),
+              ),
+            );
+          },
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: Colors.white.withOpacity(0.1),
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.bolt_rounded,
+                    color: Colors.white,
+                    size: 32,
+                  ),
+                ),
+                const SizedBox(width: 20),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment:
+                        CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        "JOIN LIVE QUIZ",
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 1,
+                        ),
+                      ),
+                      Text(
+                        "Establish uplink to teacher's node",
+                        style: TextStyle(
+                          color: Colors.white.withOpacity(
+                            0.6,
+                          ),
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  color: Colors.white38,
+                  size: 20,
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 
-  // Optimized Helper for Grid Cards
   Widget _buildClickableCard(
     BuildContext context,
     Widget screen,
@@ -213,13 +242,16 @@ class StudentDashboard extends StatelessWidget {
         MaterialPageRoute(builder: (context) => screen),
       ),
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
+          color: surfaceDark,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(
+            color: Colors.white.withOpacity(0.05),
+          ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.03),
+              color: Colors.black.withOpacity(0.2),
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),
@@ -230,10 +262,10 @@ class StudentDashboard extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Container(
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: color.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
               ),
               child: Icon(icon, color: color, size: 24),
             ),
@@ -245,15 +277,16 @@ class StudentDashboard extends StatelessWidget {
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 15,
-                    color: Color(0xFF1E293B),
+                    color: Colors.white,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   subtitle,
                   style: TextStyle(
-                    color: Colors.grey.shade500,
-                    fontSize: 12,
+                    color: Colors.white38,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ],
@@ -264,44 +297,106 @@ class StudentDashboard extends StatelessWidget {
     );
   }
 
-  Widget _buildBottomNav() {
-    return BottomNavigationBar(
-      type: BottomNavigationBarType.fixed,
-      backgroundColor: Colors.white,
-      selectedItemColor: Colors.green.shade600,
-      unselectedItemColor: Colors.grey.shade400,
-      showSelectedLabels: true,
-      showUnselectedLabels: true,
-      selectedFontSize: 11,
-      unselectedFontSize: 11,
-      items: const [
-        BottomNavigationBarItem(
-          icon: Icon(Icons.grid_view_rounded),
-          label: 'Home',
+  Widget _buildSectionLabel(String label) {
+    return Text(
+      label,
+      style: TextStyle(
+        color: emeraldGreen.withOpacity(0.7),
+        fontSize: 11,
+        fontWeight: FontWeight.w900,
+        letterSpacing: 1.5,
+      ),
+    );
+  }
+
+  Widget _buildSecurityNotice() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.03),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: Colors.white.withOpacity(0.05),
         ),
-        BottomNavigationBarItem(
-          icon: Icon(Icons.book_outlined),
-          label: 'Lessons',
-        ),
-        BottomNavigationBarItem(
-          icon: Padding(
-            padding: EdgeInsets.only(top: 8),
-            child: CircleAvatar(
-              backgroundColor: Color(0xFF5BA463),
-              child: Icon(Icons.bolt, color: Colors.white),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.security_rounded,
+            color: emeraldGreen.withOpacity(0.5),
+            size: 18,
+          ),
+          const SizedBox(width: 12),
+          const Expanded(
+            child: Text(
+              "ZeroNet Encryption Active. Local node is secure.",
+              style: TextStyle(
+                color: Colors.white24,
+                fontSize: 11,
+                fontStyle: FontStyle.italic,
+              ),
             ),
           ),
-          label: '',
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBottomNav() {
+    return Container(
+      decoration: BoxDecoration(
+        border: Border(
+          top: BorderSide(
+            color: Colors.white.withOpacity(0.05),
+            width: 1,
+          ),
         ),
-        BottomNavigationBarItem(
-          icon: Icon(Icons.bar_chart_rounded),
-          label: 'Progress',
-        ),
-        BottomNavigationBarItem(
-          icon: Icon(Icons.person_outline_rounded),
-          label: 'Profile',
-        ),
-      ],
+      ),
+      child: BottomNavigationBar(
+        type: BottomNavigationBarType.fixed,
+        backgroundColor: bgDark,
+        selectedItemColor: emeraldGreen,
+        unselectedItemColor: Colors.white24,
+        showSelectedLabels: true,
+        showUnselectedLabels: true,
+        selectedFontSize: 11,
+        unselectedFontSize: 11,
+        elevation: 0,
+        items: [
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.grid_view_rounded),
+            label: 'Terminal',
+          ),
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.book_rounded),
+            label: 'Library',
+          ),
+          BottomNavigationBarItem(
+            icon: Container(
+              margin: const EdgeInsets.only(top: 4),
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: emeraldGreen,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.bolt_rounded,
+                color: bgDark,
+                size: 20,
+              ),
+            ),
+            label: '',
+          ),
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.analytics_rounded),
+            label: 'Stats',
+          ),
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.account_circle_rounded),
+            label: 'Profile',
+          ),
+        ],
+      ),
     );
   }
 }

@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
-import 'dart:io';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:app_settings/app_settings.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:zero_net_final/Student/exam_screen.dart'; // Path sahi check kar lena
+import 'package:zero_net_final/Student/exam_screen.dart';
 
 class JoinQuizScreen extends StatefulWidget {
   const JoinQuizScreen({super.key});
@@ -16,8 +15,11 @@ class JoinQuizScreen extends StatefulWidget {
 }
 
 class _JoinQuizScreenState extends State<JoinQuizScreen> {
-  final Color primaryBlue = const Color(0xFF2D4990);
-  final Color bgGrey = const Color(0xFFF8F9FD);
+  // MATRIX THEME PALETTE
+  final Color bgDark = const Color(0xFF0F172A);
+  final Color surfaceDark = const Color(0xFF1E293B);
+  final Color emeraldGreen = const Color(0xFF10B981);
+  final Color textSecondary = Colors.white38;
 
   String? lastScannedIp;
   bool isRegistered = false;
@@ -34,10 +36,15 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(msg),
+        content: Text(
+          msg,
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
         backgroundColor: error
             ? Colors.redAccent
-            : Colors.green.shade700,
+            : emeraldGreen,
         behavior: SnackBarBehavior.floating,
         margin: const EdgeInsets.all(15),
         shape: RoundedRectangleBorder(
@@ -47,7 +54,7 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
     );
   }
 
-  // --- 1. SCAN LOGIC ---
+  // --- 1. SCAN LOGIC (UNCHANGED) ---
   void _openScanner() async {
     if (_nameController.text.trim().isEmpty ||
         _idController.text.trim().isEmpty) {
@@ -71,21 +78,20 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
       try {
         List<String> parts = code.split('|');
         lastScannedIp = parts[3].trim();
-
         await _showConnectionDialog(parts[1], parts[2]);
         _registerStudent();
       } catch (e) {
-        _notify("Invalid QR Data", error: true);
+        _notify("Invalid QR Data Node", error: true);
       }
     } else {
-      _notify("Invalid ZeroNet QR", error: true);
+      _notify("Invalid ZeroNet Protocol", error: true);
     }
   }
 
-  // --- 2. REGISTER LOGIC ---
+  // --- 2. REGISTER LOGIC (UNCHANGED) ---
   Future<void> _registerStudent() async {
     if (lastScannedIp == null) return;
-    _notify("Linking to teacher's server...");
+    _notify("Establishing secure uplink...");
 
     try {
       final response = await http
@@ -103,26 +109,25 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
 
       if (response.statusCode == 200) {
         setState(() => isRegistered = true);
-        _notify("Verified! You are now in the lobby.");
+        _notify("Uplink Verified! Node added to lobby.");
       }
     } catch (e) {
       _notify(
-        "Connection Failed. Check WiFi settings.",
+        "Connection Breach. Check WiFi settings.",
         error: true,
       );
     }
   }
 
-  // --- 3. SYNC & START LOGIC ---
+  // --- 3. SYNC & START LOGIC (UNCHANGED) ---
   Future<void> _syncQuiz() async {
     setState(() => isSyncing = true);
 
-    // Security: Check Mobile Data
     var connectivity = await Connectivity()
         .checkConnectivity();
     if (connectivity.contains(ConnectivityResult.mobile)) {
       _notify(
-        "TURN OFF MOBILE DATA! Security protocol violation.",
+        "SECURITY ALERT: DISCONNECT MOBILE DATA!",
         error: true,
       );
       setState(() => isSyncing = false);
@@ -141,8 +146,6 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
       if (res.statusCode == 200) {
         var data = jsonDecode(res.body);
         if (!mounted) return;
-
-        // Launch the Exam Screen
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
@@ -152,13 +155,13 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
         );
       } else {
         _notify(
-          "Quiz not yet hosted by teacher.",
+          "Data node not yet available on host.",
           error: true,
         );
       }
     } catch (e) {
       _notify(
-        "Sync Error. Teacher disconnected?",
+        "Protocol Error. Link disconnected.",
         error: true,
       );
     } finally {
@@ -175,14 +178,28 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
+        backgroundColor: surfaceDark,
         shape: RoundedRectangleBorder(
+          side: BorderSide(
+            color: emeraldGreen.withOpacity(0.2),
+          ),
           borderRadius: BorderRadius.circular(25),
         ),
         title: Row(
           children: [
-            Icon(Icons.wifi_tethering, color: primaryBlue),
+            Icon(
+              Icons.wifi_tethering_rounded,
+              color: emeraldGreen,
+            ),
             const SizedBox(width: 10),
-            const Text("Connect WiFi"),
+            const Text(
+              "UPLINK REQUIRED",
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
+              ),
+            ),
           ],
         ),
         content: Column(
@@ -190,39 +207,50 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              "Teacher's Network:",
+              "Host Network:",
               style: TextStyle(
-                color: Colors.grey.shade600,
-                fontSize: 12,
+                color: textSecondary,
+                fontSize: 11,
+                letterSpacing: 1,
               ),
             ),
             Text(
               ssid,
               style: const TextStyle(
                 fontWeight: FontWeight.bold,
-                fontSize: 18,
+                fontSize: 20,
+                color: Colors.white,
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 15),
             Text(
-              "Password:",
+              "Access Key:",
               style: TextStyle(
-                color: Colors.grey.shade600,
-                fontSize: 12,
+                color: textSecondary,
+                fontSize: 11,
+                letterSpacing: 1,
               ),
             ),
             Text(
               pass,
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.bold,
-                fontSize: 18,
-                letterSpacing: 1.2,
+                fontSize: 20,
+                color: emeraldGreen,
+                letterSpacing: 2,
               ),
             ),
-            const Divider(height: 30),
+            const Divider(
+              height: 40,
+              color: Colors.white10,
+            ),
             const Text(
-              "1. Go to WiFi Settings.\n2. Connect to the network above.\n3. Return here and press I AM CONNECTED.",
-              style: TextStyle(fontSize: 13, height: 1.5),
+              "Initialize connection in WiFi settings, then return to synchronize terminal.",
+              style: TextStyle(
+                fontSize: 12,
+                color: Colors.white60,
+                height: 1.5,
+              ),
             ),
           ],
         ),
@@ -231,19 +259,23 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
             onPressed: () => AppSettings.openAppSettings(
               type: AppSettingsType.wifi,
             ),
-            child: const Text("OPEN WIFI SETTINGS"),
+            child: Text(
+              "OPEN SETTINGS",
+              style: TextStyle(color: textSecondary),
+            ),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context),
             style: ElevatedButton.styleFrom(
-              backgroundColor: primaryBlue,
+              backgroundColor: emeraldGreen,
+              foregroundColor: bgDark,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(12),
               ),
             ),
             child: const Text(
-              "I AM CONNECTED",
-              style: TextStyle(color: Colors.white),
+              "INITIALIZED",
+              style: TextStyle(fontWeight: FontWeight.bold),
             ),
           ),
         ],
@@ -255,7 +287,7 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: bgGrey,
+      backgroundColor: bgDark,
       body: Column(
         children: [
           _buildHeader(),
@@ -265,57 +297,57 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
               child: Column(
                 children: [
                   if (!isRegistered) ...[
-                    _buildStepInfo("1", "Identity Check"),
-                    const SizedBox(height: 15),
+                    _buildStepInfo(
+                      "01",
+                      "IDENTITY VERIFICATION",
+                    ),
+                    const SizedBox(height: 20),
                     _modernField(
                       _nameController,
-                      "Full Name",
-                      Icons.person_outline,
+                      "User Full Name",
+                      Icons.person_rounded,
                     ),
                     const SizedBox(height: 15),
                     _modernField(
                       _idController,
-                      "Student ID / Roll No",
-                      Icons.badge_outlined,
-                    ),
-                    const SizedBox(height: 30),
-                    _buildStepInfo(
-                      "2",
-                      "Server Authentication",
-                    ),
-                  ] else ...[
-                    _buildStepInfo(
-                      "✓",
-                      "Identity Verified",
+                      "Node ID / Roll No",
+                      Icons.qr_code_2_rounded,
                     ),
                     const SizedBox(height: 40),
                     _buildStepInfo(
-                      "3",
-                      "Synchronize & Launch",
+                      "02",
+                      "SERVER HANDSHAKE",
+                    ),
+                  ] else ...[
+                    _buildStepInfo("✓", "IDENTITY SECURED"),
+                    const SizedBox(height: 40),
+                    _buildStepInfo(
+                      "03",
+                      "TERMINAL SYNCHRONIZATION",
                     ),
                   ],
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 25),
                   _actionButton(
                     label: isRegistered
                         ? "AUTHENTICATED"
-                        : "SCAN TEACHER QR",
+                        : "INITIALIZE SCAN",
                     icon: isRegistered
-                        ? Icons.verified
-                        : Icons.qr_code_scanner,
+                        ? Icons.verified_user_rounded
+                        : Icons.sensors_rounded,
                     onPressed: isRegistered
                         ? null
                         : _openScanner,
                     color: isRegistered
-                        ? Colors.green.shade600
-                        : primaryBlue,
+                        ? emeraldGreen
+                        : const Color(0xFF3B82F6),
                   ),
                   if (isRegistered) ...[
                     const SizedBox(height: 20),
                     _actionButton(
                       label: isSyncing
-                          ? "FETCHING EXAM..."
-                          : "START QUIZ NOW",
-                      icon: Icons.play_circle_fill,
+                          ? "FETCHING PROTOCOLS..."
+                          : "LAUNCH EXAMINATION",
+                      icon: Icons.power_rounded,
                       onPressed: isSyncing
                           ? null
                           : _syncQuiz,
@@ -335,40 +367,52 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.only(
-        top: 60,
+        top: 70,
         bottom: 40,
         left: 30,
         right: 30,
       ),
       decoration: BoxDecoration(
-        color: primaryBlue,
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [const Color(0xFF1E293B), bgDark],
+        ),
         borderRadius: const BorderRadius.vertical(
           bottom: Radius.circular(40),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: primaryBlue.withOpacity(0.3),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
+        border: Border(
+          bottom: BorderSide(
+            color: emeraldGreen.withOpacity(0.1),
           ),
-        ],
+        ),
       ),
-      child: const Column(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            "Join Examination",
+            "UPLINK MODULE",
+            style: TextStyle(
+              color: emeraldGreen,
+              fontSize: 11,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 2,
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            "Join Session",
             style: TextStyle(
               color: Colors.white,
-              fontSize: 28,
+              fontSize: 32,
               fontWeight: FontWeight.bold,
             ),
           ),
-          SizedBox(height: 8),
-          Text(
-            "Connect to the classroom server to start.",
+          const SizedBox(height: 8),
+          const Text(
+            "Connect to host terminal to initialize.",
             style: TextStyle(
-              color: Colors.white70,
+              color: Colors.white38,
               fontSize: 14,
             ),
           ),
@@ -381,29 +425,33 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
     return Row(
       children: [
         Container(
-          width: 28,
-          height: 28,
+          width: 30,
+          height: 30,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: primaryBlue.withOpacity(0.1),
-            shape: BoxShape.circle,
+            color: emeraldGreen.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: emeraldGreen.withOpacity(0.2),
+            ),
           ),
           child: Text(
             step,
             style: TextStyle(
-              color: primaryBlue,
+              color: emeraldGreen,
               fontWeight: FontWeight.bold,
-              fontSize: 11,
+              fontSize: 10,
             ),
           ),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: 15),
         Text(
           title,
           style: const TextStyle(
-            fontWeight: FontWeight.bold,
-            color: Colors.blueGrey,
-            fontSize: 14,
+            fontWeight: FontWeight.w900,
+            color: Colors.white54,
+            fontSize: 12,
+            letterSpacing: 1,
           ),
         ),
       ],
@@ -417,31 +465,26 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
   ) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(15),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: surfaceDark,
+        borderRadius: BorderRadius.circular(0),
+        border: Border.all(
+          color: Colors.white.withOpacity(0.05),
+        ),
       ),
       child: TextField(
         controller: ctrl,
+        style: const TextStyle(color: Colors.white),
         decoration: InputDecoration(
           hintText: hint,
+          hintStyle: const TextStyle(color: Colors.white24),
           prefixIcon: Icon(
             icon,
-            color: primaryBlue,
+            color: emeraldGreen,
             size: 20,
           ),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(15),
-            borderSide: BorderSide.none,
-          ),
+          border: InputBorder.none,
           contentPadding: const EdgeInsets.symmetric(
-            vertical: 18,
+            vertical: 20,
           ),
         ),
       ),
@@ -454,27 +497,36 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
     required VoidCallback? onPressed,
     required Color color,
   }) {
+    bool isDisabled = onPressed == null;
     return SizedBox(
       width: double.infinity,
-      height: 60,
+      height: 65,
       child: ElevatedButton.icon(
         onPressed: onPressed,
-        icon: Icon(icon, color: Colors.white, size: 22),
+        icon: Icon(
+          icon,
+          color: isDisabled ? Colors.white24 : Colors.white,
+          size: 22,
+        ),
         label: Text(
           label,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
+          style: TextStyle(
+            color: isDisabled
+                ? Colors.white24
+                : Colors.white,
+            fontWeight: FontWeight.w900,
             fontSize: 16,
+            letterSpacing: 1,
           ),
         ),
         style: ElevatedButton.styleFrom(
           backgroundColor: color,
-          disabledBackgroundColor: Colors.grey.shade300,
+          disabledBackgroundColor: surfaceDark,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(20),
           ),
-          elevation: 4,
+          elevation: isDisabled ? 0 : 8,
+          shadowColor: color.withOpacity(0.4),
         ),
       ),
     );
@@ -489,9 +541,18 @@ class QRScannerOverlay extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Scan Teacher's QR"),
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
+        title: const Text(
+          "PROTOCOL SCANNER",
+          style: TextStyle(
+            fontWeight: FontWeight.w900,
+            letterSpacing: 2,
+            fontSize: 14,
+          ),
+        ),
+        backgroundColor: const Color(0xFF0F172A),
+        foregroundColor: const Color(0xFF10B981),
+        elevation: 0,
+        centerTitle: true,
       ),
       backgroundColor: Colors.black,
       body: MobileScanner(
