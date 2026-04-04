@@ -169,14 +169,14 @@ export const createQuiz = async (req, res) => {
             return res.status(400).json({ success: false, error: "Missing title, class, or questions." });
         }
 
-        // Helper array to map React's radio button index (0,1,2,3) to SQLite letters (A,B,C,D)
+        const finalClassId = classId === 'ALL' ? null : classId;
         const optionLetters = ['A', 'B', 'C', 'D'];
 
         const newQuiz = await prisma.lesson.create({
             data: {
                 title,
                 type: 'QUIZ',
-                classId,
+                classId: finalClassId,
                 authorId,
                 quizzes: {
                     create: questions.map(q => {
@@ -189,8 +189,6 @@ export const createQuiz = async (req, res) => {
                             optB: isMCQ ? q.options[1] : null,
                             optC: isMCQ ? q.options[2] : null,
                             optD: isMCQ ? q.options[3] : null,
-                            
-                            // If MCQ, save 'A', 'B', 'C', or 'D'. If short answer, save the expected text.
                             correct: isMCQ ? optionLetters[q.answer] : q.expectedAnswer
                         };
                     })
