@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:zero_net_final/result_database.dart'; // Apna DB path check kar lena
+import 'package:zero_net_final/result_database.dart';
 
 class MyProgressScreen extends StatelessWidget {
   const MyProgressScreen({super.key});
@@ -10,14 +10,12 @@ class MyProgressScreen extends StatelessWidget {
   _getStudentIdAndFetchResults() async {
     final prefs = await SharedPreferences.getInstance();
     String id = prefs.getString('user_id') ?? "";
-    // Sirf published results fetch honge
     return await ResultDatabase.instance
         .getPublishedResults(id);
   }
 
   @override
   Widget build(BuildContext context) {
-    // MATRIX THEME PALETTE
     const Color bgDark = Color(0xFF0F172A);
     const Color surfaceDark = Color(0xFF1E293B);
     const Color emeraldGreen = Color(0xFF10B981);
@@ -25,7 +23,6 @@ class MyProgressScreen extends StatelessWidget {
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: _getStudentIdAndFetchResults(),
       builder: (context, snapshot) {
-        // 1. Loading State
         if (snapshot.connectionState ==
             ConnectionState.waiting) {
           return const Scaffold(
@@ -38,7 +35,7 @@ class MyProgressScreen extends StatelessWidget {
           );
         }
 
-        // 2. Error or Empty State
+        // Agar DB khali hai toh Empty State dikhao
         if (!snapshot.hasData || snapshot.data!.isEmpty) {
           return _buildEmptyState(
             bgDark,
@@ -47,13 +44,9 @@ class MyProgressScreen extends StatelessWidget {
           );
         }
 
-        // 3. Success State (Data Received)
         var results = snapshot.data!;
 
-        // --- DYNAMIC CALCULATIONS ---
         int totalQuizzes = results.length;
-
-        // Calculate total marks and max marks for all quizzes
         int totalScored = results.fold(
           0,
           (sum, item) => sum + (item['total_marks'] as int),
@@ -108,7 +101,6 @@ class MyProgressScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Top Stats Row (Cyber Analytics Style)
                 Row(
                   children: [
                     Expanded(
@@ -127,9 +119,7 @@ class MyProgressScreen extends StatelessWidget {
                       child: _buildStatCard(
                         "${avgScore.toStringAsFixed(1)}%",
                         "AVG SCORE",
-                        const Color(
-                          0xFF3B82F6,
-                        ), // Neon Blue
+                        const Color(0xFF3B82F6),
                         surfaceDark,
                       ),
                     ),
@@ -138,15 +128,12 @@ class MyProgressScreen extends StatelessWidget {
                       child: _buildTrophyCard(
                         surfaceDark,
                         emeraldGreen,
-                        avgScore >=
-                            80, // Show active trophy if score > 80%
+                        avgScore >= 80,
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 40),
-
-                // Section Label
                 Text(
                   "HISTORICAL DATA NODES",
                   style: TextStyle(
@@ -157,8 +144,6 @@ class MyProgressScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 16),
-
-                // Quiz List Container (Slate Surface)
                 Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
@@ -184,18 +169,19 @@ class MyProgressScreen extends StatelessWidget {
                       int idx = entry.key;
                       var res = entry.value;
 
-                      // Individual Percent Calculation
                       int tMarks = res['total_marks'] ?? 0;
                       int mMarks = res['max_marks'] ?? 10;
-                      int pct = ((tMarks / mMarks) * 100)
-                          .toInt();
+                      int pct = mMarks == 0
+                          ? 0
+                          : ((tMarks / mMarks) * 100)
+                                .toInt();
 
                       return Column(
                         children: [
                           _buildQuizItem(
                             res['quiz_title'] ??
                                 "Untitled Quiz",
-                            "${res['subject'] ?? 'General'} · ${res['submission_time'].toString().substring(0, 10)}",
+                            "${res['subject'] ?? 'General'} · ${res['submission_time']?.toString().substring(0, 10) ?? ''}",
                             "$tMarks/$mMarks",
                             "$pct%",
                             pct >= 75
@@ -211,7 +197,6 @@ class MyProgressScreen extends StatelessWidget {
                     }).toList(),
                   ),
                 ),
-                const SizedBox(height: 30),
               ],
             ),
           ),
@@ -220,8 +205,59 @@ class MyProgressScreen extends StatelessWidget {
     );
   }
 
-  // --- HELPER UI METHODS ---
+  // ... Tumhare saare helper functions (_buildStatCard, _buildTrophyCard, _buildQuizItem, _buildDivider) same rahenge.
 
+  Widget _buildEmptyState(
+    Color bg,
+    Color surface,
+    Color emerald,
+  ) {
+    return Scaffold(
+      backgroundColor: bg,
+      appBar: AppBar(
+        backgroundColor: bg,
+        elevation: 0,
+        leading: IconButton(
+          icon: Icon(
+            Icons.arrow_back_ios_new_rounded,
+            color: emerald,
+          ),
+          onPressed: () {},
+        ), // Add this logic if needed
+      ),
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.analytics_outlined,
+              size: 80,
+              color: emerald.withOpacity(0.1),
+            ),
+            const SizedBox(height: 20),
+            const Text(
+              "NO ARCHIVED DATA",
+              style: TextStyle(
+                color: Colors.white24,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 2,
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              "Go to 'Sync Status' to pull published evaluations.",
+              style: TextStyle(
+                color: Colors.white10,
+                fontSize: 12,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // (Main UI helper widgets from your snippet go here...)
   Widget _buildStatCard(
     String value,
     String label,
@@ -389,43 +425,4 @@ class MyProgressScreen extends StatelessWidget {
     thickness: 1,
     color: Colors.white.withOpacity(0.03),
   );
-
-  Widget _buildEmptyState(
-    Color bg,
-    Color surface,
-    Color emerald,
-  ) {
-    return Scaffold(
-      backgroundColor: bg,
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.analytics_outlined,
-              size: 80,
-              color: emerald.withOpacity(0.1),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              "NO ARCHIVED DATA",
-              style: TextStyle(
-                color: Colors.white24,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 2,
-              ),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              "Results will sync once host publishes evaluation.",
-              style: TextStyle(
-                color: Colors.white10,
-                fontSize: 12,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }

@@ -28,18 +28,21 @@ class ResultDatabase {
   Future _createDB(Database db, int version) async {
     await db.execute('''
   CREATE TABLE student_results (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    quiz_id INTEGER,
-    student_id TEXT,
-    student_name TEXT,
-    mcq_score INTEGER,
-    short_score INTEGER, -- Teacher manually fill karegi
-    total_marks INTEGER,
-    status TEXT, -- 'Pending' or 'Graded'
-    is_published INTEGER DEFAULT 0, -- 0: Hidden, 1: Visible to Student
-    responses_json TEXT, -- Poora JSON yahan store hoga
-    submission_time TEXT
-  )
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        quiz_id INTEGER,
+        quiz_title TEXT,        -- Ye missing tha purane DB mein
+        subject TEXT,           -- Ye missing tha
+        student_id TEXT,
+        student_name TEXT,
+        mcq_score INTEGER,
+        short_score INTEGER,
+        total_marks INTEGER,
+        max_marks INTEGER,      -- Ye missing tha
+        status TEXT,
+        is_published INTEGER DEFAULT 0,
+        responses_json TEXT,
+        submission_time TEXT
+      )
 ''');
   }
 

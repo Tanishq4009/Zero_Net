@@ -1,51 +1,61 @@
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
-import 'package:shared_preferences/shared_preferences.dart'; // Add this
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zero_net_final/Teacher/create_quiz.dart';
 import 'package:zero_net_final/Teacher/lesson_library.dart';
 import 'package:zero_net_final/Teacher/quiz_library.dart';
 import 'package:zero_net_final/Teacher/quiz_selection_screen.dart';
 import 'package:zero_net_final/Teacher/settings.dart';
 import 'package:zero_net_final/Teacher/sync_screen.dart';
+import 'package:zero_net_final/Student/evaluation.dart';
 import 'package:zero_net_final/content_database.dart';
+import 'package:zero_net_final/result_database.dart';
 import 'create_lesson.dart';
-import 'package:zero_net_final/Teacher/host_quiz.dart';
 
 class TeacherDashboard extends StatelessWidget {
   const TeacherDashboard({super.key});
 
-  // Theme Colors
   final Color bgDark = const Color(0xFF0F172A);
   final Color surfaceDark = const Color(0xFF1E293B);
   final Color emeraldGreen = const Color(0xFF10B981);
 
-  // --- LOGIC: FETCH STATS & IDENTITY ---
+  // --- LOGIC: FETCH STATS, IDENTITY & PENDING RESULTS ---
   Future<Map<String, dynamic>> _getDashboardData() async {
     final db = ContentDatabase.instance;
+    final resDb = ResultDatabase.instance;
     final prefs = await SharedPreferences.getInstance();
 
-    // Fetch Name from Prefs
     String name =
         prefs.getString('user_name') ?? "Professor";
 
-    // Fetch Lesson Stats
+    // 1. Fetch Lesson Stats
     final allLessons = await db.getAllLessonsWithContent();
     int unsyncedCount = allLessons
         .where((item) => item['sync_status'] == 0)
         .length;
 
-    // Fetch Quiz Stats
+    // 2. Fetch Quiz Stats
     final database = await db.database;
     final quizData = await database.rawQuery(
       'SELECT COUNT(*) as count FROM Quizzes',
     );
     int quizCount = Sqflite.firstIntValue(quizData) ?? 0;
 
+    // 3. Fetch Pending Evaluations
+    final rDb = await resDb.database;
+    final pendingData = await rDb.rawQuery(
+      'SELECT COUNT(*) as count FROM student_results WHERE status = ?',
+      ['Pending'],
+    );
+    int pendingCount =
+        Sqflite.firstIntValue(pendingData) ?? 0;
+
     return {
       'name': name,
       'lessons': allLessons.length,
       'quizzes': quizCount,
       'unsynced': unsyncedCount,
+      'pending_evals': pendingCount,
     };
   }
 
@@ -61,27 +71,32 @@ class TeacherDashboard extends StatelessWidget {
               'lessons': 0,
               'quizzes': 0,
               'unsynced': 0,
+              'pending_evals': 0,
             };
+
         final bool hasPendingSync =
             (data['unsynced'] ?? 0) > 0;
+        final bool hasPendingEvals =
+            (data['pending_evals'] ?? 0) > 0;
         final String teacherName = data['name'];
 
         return Scaffold(
           backgroundColor: bgDark,
+          // FAB FOR QUICK HOSTING
           floatingActionButton: FloatingActionButton(
             onPressed: () => Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (c) => const QuizLibraryScreen(),
+                builder: (c) => const QuizSelectionScreen(),
               ),
             ),
             backgroundColor: emeraldGreen,
             elevation: 8,
             shape: const CircleBorder(),
             child: Icon(
-              Icons.play_arrow_rounded,
+              Icons.sensors_rounded,
               color: bgDark,
-              size: 35,
+              size: 30,
             ),
           ),
           floatingActionButtonLocation:
@@ -94,19 +109,35 @@ class TeacherDashboard extends StatelessWidget {
                 crossAxisAlignment:
                     CrossAxisAlignment.start,
                 children: [
-                  // HEADER WITH WELCOME NAME
-                  _buildHeader(
-                    context,
-                    hasPendingSync,
-                    teacherName,
-                  ),
+                  _buildHeader(context, teacherName),
 
                   const SizedBox(height: 25),
+
+                  // SYNC ALERT BANNER
                   if (hasPendingSync)
                     _buildActionBanner(
                       context,
                       data['unsynced']!,
+                      "Sync Needed",
+                      Colors.redAccent,
+                      const SyncStatusScreen(),
                     ),
+
+                  // UNGRADED ALERT BANNER
+                  if (hasPendingEvals) ...[
+                    const SizedBox(height: 12),
+                    _buildActionBanner(
+                      context,
+                      data['pending_evals']!,
+                      "Ungraded Submissions",
+                      Colors.orangeAccent,
+                      const EvaluationListScreen(
+                        quizId: 0,
+                        quizTitle: "All Submissions",
+                      ),
+                    ),
+                  ],
+
                   const SizedBox(height: 25),
 
                   GridView.count(
@@ -116,7 +147,7 @@ class TeacherDashboard extends StatelessWidget {
                     crossAxisCount: 2,
                     crossAxisSpacing: 15,
                     mainAxisSpacing: 15,
-                    childAspectRatio: 1.2,
+                    childAspectRatio: 1.1,
                     children: [
                       _buildNavCard(
                         context,
@@ -130,10 +161,23 @@ class TeacherDashboard extends StatelessWidget {
                         context,
                         Icons.quiz_outlined,
                         'Create Quiz',
-                        'MCQ & T/F',
+                        'MCQ & TEXT',
                         emeraldGreen,
                         const CreateQuizScreen(),
                       ),
+
+                      _buildNavCard(
+                        context,
+                        Icons.analytics_outlined,
+                        'Evaluations',
+                        '${data['pending_evals']} pending',
+                        Colors.pinkAccent,
+                        const EvaluationListScreen(
+                          quizId: 0,
+                          quizTitle: "All Submissions",
+                        ),
+                      ),
+
                       _buildNavCard(
                         context,
                         Icons.sensors,
@@ -142,6 +186,7 @@ class TeacherDashboard extends StatelessWidget {
                         Colors.indigoAccent,
                         const QuizSelectionScreen(),
                       ),
+
                       _buildNavCard(
                         context,
                         Icons.library_books_outlined,
@@ -150,6 +195,7 @@ class TeacherDashboard extends StatelessWidget {
                         Colors.purpleAccent,
                         const LessonLibraryScreen(),
                       ),
+
                       _buildNavCard(
                         context,
                         Icons.assignment_turned_in_outlined,
@@ -158,23 +204,12 @@ class TeacherDashboard extends StatelessWidget {
                         Colors.orangeAccent,
                         const QuizLibraryScreen(),
                       ),
-                      _buildNavCard(
-                        context,
-                        Icons.sync_problem,
-                        'Sync',
-                        '${data['unsynced']} items',
-                        hasPendingSync
-                            ? Colors.redAccent
-                            : Colors.teal,
-                        const SyncStatusScreen(),
-                      ),
                     ],
                   ),
-                  const SizedBox(height: 25),
-                  _QuickHostBanner(
-                    emeraldGreen: emeraldGreen,
-                    surfaceDark: surfaceDark,
-                  ),
+
+                  const SizedBox(
+                    height: 50,
+                  ), // Bottom padding for FAB clearance
                 ],
               ),
             ),
@@ -184,13 +219,9 @@ class TeacherDashboard extends StatelessWidget {
     );
   }
 
-  // --- UI WIDGETS UPDATED ---
+  // --- UI WIDGETS ---
 
-  Widget _buildHeader(
-    BuildContext context,
-    bool hasPendingSync,
-    String name,
-  ) {
+  Widget _buildHeader(BuildContext context, String name) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -209,7 +240,7 @@ class TeacherDashboard extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                'Welcome, $name', // DYNAMIC NAME HERE
+                'Welcome, $name',
                 style: const TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
@@ -220,74 +251,76 @@ class TeacherDashboard extends StatelessWidget {
             ],
           ),
         ),
-        Row(
-          children: [
-            _iconBadge(
-              context,
-              Icons.wifi_tethering,
-              hasPendingSync ? Colors.orange : emeraldGreen,
-              const SyncStatusScreen(),
-              hasPendingSync,
+        GestureDetector(
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (c) => const SettingsScreen(),
             ),
-            const SizedBox(width: 12),
-            _iconBadge(
-              context,
+          ),
+          child: Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: surfaceDark,
+              borderRadius: BorderRadius.circular(15),
+            ),
+            child: const Icon(
               Icons.settings_rounded,
-              Colors.white60,
-              const SettingsScreen(),
-              false,
+              color: Colors.white60,
+              size: 22,
             ),
-          ],
+          ),
         ),
       ],
     );
   }
 
-  // ... rest of the helper methods (ActionBanner, NavCard, BottomNav) remain same as your original ...
-  // [Maixe snippet short rakhne ke liye unhe yahan repat nahi kar raha, par logic integrated hai]
-
   Widget _buildActionBanner(
     BuildContext context,
     int count,
+    String label,
+    Color color,
+    Widget screen,
   ) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 16,
+        vertical: 8,
+      ),
       decoration: BoxDecoration(
-        color: Colors.redAccent.withOpacity(0.1),
+        color: color.withOpacity(0.1),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: Colors.redAccent.withOpacity(0.3),
-        ),
+        border: Border.all(color: color.withOpacity(0.3)),
       ),
       child: Row(
         children: [
-          const Icon(
-            Icons.error_outline,
-            color: Colors.redAccent,
-            size: 24,
+          Icon(
+            Icons.notification_important_rounded,
+            color: color,
+            size: 20,
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              '$count items need syncing',
-              style: const TextStyle(
-                color: Colors.redAccent,
+              '$count $label',
+              style: TextStyle(
+                color: color,
                 fontWeight: FontWeight.w600,
+                fontSize: 13,
               ),
             ),
           ),
           TextButton(
             onPressed: () => Navigator.push(
               context,
-              MaterialPageRoute(
-                builder: (c) => const SyncStatusScreen(),
-              ),
+              MaterialPageRoute(builder: (c) => screen),
             ),
-            child: const Text(
-              'SYNC',
+            child: Text(
+              'RESOLVE',
               style: TextStyle(
-                color: Colors.redAccent,
+                color: color,
                 fontWeight: FontWeight.bold,
+                fontSize: 12,
               ),
             ),
           ),
@@ -320,24 +353,34 @@ class TeacherDashboard extends StatelessWidget {
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, color: accentColor, size: 28),
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: accentColor.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                icon,
+                color: accentColor,
+                size: 24,
+              ),
+            ),
             const Spacer(),
             Text(
               title,
               style: const TextStyle(
                 fontWeight: FontWeight.bold,
-                fontSize: 15,
+                fontSize: 14,
                 color: Colors.white,
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 2),
             Text(
               subtitle,
               style: const TextStyle(
                 color: Colors.white38,
-                fontSize: 11,
+                fontSize: 10,
               ),
             ),
           ],
@@ -358,16 +401,19 @@ class TeacherDashboard extends StatelessWidget {
           _navItem(Icons.grid_view_rounded, "Home", true),
           _navItemWithClick(
             context,
-            Icons.book_rounded,
-            "Library",
-            const LessonLibraryScreen(),
+            Icons.sync_rounded,
+            "Sync",
+            const SyncStatusScreen(),
           ),
           const SizedBox(width: 40),
           _navItemWithClick(
             context,
-            Icons.assignment_rounded,
-            "Quiz",
-            const QuizLibraryScreen(),
+            Icons.analytics_rounded,
+            "Results",
+            const EvaluationListScreen(
+              quizId: 0,
+              quizTitle: "All Submissions",
+            ),
           ),
           _navItemWithClick(
             context,
@@ -416,129 +462,4 @@ class TeacherDashboard extends StatelessWidget {
       ),
     ],
   );
-
-  Widget _iconBadge(
-    BuildContext context,
-    IconData icon,
-    Color color,
-    Widget screen,
-    bool showDot,
-  ) {
-    return GestureDetector(
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (c) => screen),
-      ),
-      child: Stack(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: surfaceDark,
-              borderRadius: BorderRadius.circular(15),
-            ),
-            child: Icon(icon, color: color, size: 22),
-          ),
-          if (showDot)
-            Positioned(
-              right: 2,
-              top: 2,
-              child: Container(
-                width: 10,
-                height: 10,
-                decoration: BoxDecoration(
-                  color: Colors.red,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    width: 2,
-                    color: Colors.black,
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _QuickHostBanner extends StatelessWidget {
-  final Color emeraldGreen;
-  final Color surfaceDark;
-  const _QuickHostBanner({
-    required this.emeraldGreen,
-    required this.surfaceDark,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            surfaceDark,
-            const Color(0xFF1E293B).withOpacity(0.5),
-          ],
-        ),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: emeraldGreen.withOpacity(0.2),
-        ),
-      ),
-      child: Row(
-        children: [
-          CircleAvatar(
-            backgroundColor: emeraldGreen.withOpacity(0.1),
-            child: Icon(Icons.bolt, color: emeraldGreen),
-          ),
-          const SizedBox(width: 15),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Quick Host',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                  ),
-                ),
-                Text(
-                  'Instant Wi-Fi quiz session',
-                  style: TextStyle(
-                    color: Colors.white.withOpacity(0.5),
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (c) => const HostQuizScreen(
-                  quizId: 0,
-                  quizTitle: "Quick Session",
-                ),
-              ),
-            ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: emeraldGreen,
-              foregroundColor: const Color(0xFF0F172A),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            child: const Text(
-              'GO',
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }

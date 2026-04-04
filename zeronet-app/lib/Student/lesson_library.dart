@@ -9,7 +9,6 @@ class LessonLibrary extends StatelessWidget {
     const Color bgDark = Color(0xFF0F172A);
     const Color surfaceDark = Color(0xFF1E293B);
     const Color emeraldGreen = Color(0xFF10B981);
-    const Color textSecondary = Colors.white38;
 
     return Scaffold(
       backgroundColor: bgDark,

@@ -1,17 +1,131 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:cloud_firestore/cloud_firestore.dart'; // Firebase package
+import 'package:zero_net_final/result_database.dart';
 
-class SyncStatusScreen extends StatelessWidget {
+class SyncStatusScreen extends StatefulWidget {
   const SyncStatusScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    // MATRIX THEME PALETTE
-    const Color bgDark = Color(0xFF0F172A);
-    const Color surfaceDark = Color(0xFF1E293B);
-    const Color emeraldGreen = Color(0xFF10B981);
-    const Color pendingOrange = Color(0xFFF59E0B);
-    const Color criticalRed = Color(0xFFEF4444);
+  State<SyncStatusScreen> createState() =>
+      _SyncStatusScreenState();
+}
 
+class _SyncStatusScreenState
+    extends State<SyncStatusScreen> {
+  // MATRIX THEME PALETTE
+  final Color bgDark = const Color(0xFF0F172A);
+  final Color surfaceDark = const Color(0xFF1E293B);
+  final Color emeraldGreen = const Color(0xFF10B981);
+  final Color pendingOrange = const Color(0xFFF59E0B);
+  final Color criticalRed = const Color(0xFFEF4444);
+
+  bool _isSyncing = false;
+
+  // --- UI HELPER: NOTIFICATION ---
+  void _notify(String msg, {bool error = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          msg,
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        backgroundColor: error ? criticalRed : emeraldGreen,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  // --- 🔥 LOGIC: 1-CLICK FIREBASE CLOUD PULL 🔥 ---
+  Future<void> _runAutomaticCloudSync() async {
+    setState(() => _isSyncing = true);
+
+    final prefs = await SharedPreferences.getInstance();
+    String? stuId = prefs.getString('user_id');
+
+    if (stuId == null || stuId.isEmpty) {
+      _notify(
+        "IDENTITY ERROR: No student ID found.",
+        error: true,
+      );
+      setState(() => _isSyncing = false);
+      return;
+    }
+
+    try {
+      // 1. Fetch only this student's published results from Firebase
+      QuerySnapshot snapshot = await FirebaseFirestore
+          .instance
+          .collection('published_results')
+          .where('student_id', isEqualTo: stuId)
+          .get();
+
+      if (snapshot.docs.isEmpty) {
+        _notify(
+          "CLOUD: Teacher hasn't published any new results for you.",
+          error: true,
+        );
+      } else {
+        int addedCount = 0;
+
+        for (var doc in snapshot.docs) {
+          Map<String, dynamic> cloudData =
+              doc.data() as Map<String, dynamic>;
+
+          // 2. Save/Update in Local SQLite Database
+          await ResultDatabase.instance.insertResult({
+            'quiz_id': cloudData['quiz_id'],
+            'quiz_title':
+                cloudData['quiz_title'] ?? "Quiz Module",
+            'subject': cloudData['subject'] ?? "General",
+            'student_id': cloudData['student_id'],
+            'student_name': cloudData['student_name'],
+            'mcq_score':
+                cloudData['total_marks'], // Cloud has final calculated marks
+            'short_score': 0,
+            'total_marks': cloudData['total_marks'],
+            'max_marks': cloudData['max_marks'],
+            'status': 'Graded',
+            'is_published':
+                1, // Marked as published because it came from cloud
+            'submission_time': cloudData['submission_time'],
+          });
+          addedCount++;
+        }
+
+        _notify(
+          "SYSTEM SYNC COMPLETE: $addedCount cloud records archived locally.",
+        );
+        setState(() {}); // Refresh UI to show new data
+      }
+    } catch (e) {
+      _notify(
+        "CLOUD SYNC ERROR: Ensure you have an active Internet Connection.",
+        error: true,
+      );
+    } finally {
+      if (mounted) setState(() => _isSyncing = false);
+    }
+  }
+
+  // Fetch local data to display current status
+  Future<List<Map<String, dynamic>>>
+  _getLocalResults() async {
+    final prefs = await SharedPreferences.getInstance();
+    String id = prefs.getString('user_id') ?? "";
+    final db = await ResultDatabase.instance.database;
+    return await db.query(
+      'student_results',
+      where: 'student_id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: bgDark,
       appBar: AppBar(
@@ -30,7 +144,7 @@ class SyncStatusScreen extends StatelessWidget {
               ),
             ),
             child: IconButton(
-              icon: const Icon(
+              icon: Icon(
                 Icons.arrow_back_ios_new_rounded,
                 color: emeraldGreen,
                 size: 18,
@@ -40,7 +154,7 @@ class SyncStatusScreen extends StatelessWidget {
           ),
         ),
         title: const Text(
-          "Sync Protocol",
+          "Cloud Sync Protocol",
           style: TextStyle(
             color: Colors.white,
             fontWeight: FontWeight.bold,
@@ -51,73 +165,162 @@ class SyncStatusScreen extends StatelessWidget {
       body: Column(
         children: [
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(24),
-              children: [
-                // Top Status Card (Offline Alert)
-                _buildOfflineHeader(
-                  surfaceDark,
-                  criticalRed,
-                ),
-                const SizedBox(height: 35),
+            child: FutureBuilder<List<Map<String, dynamic>>>(
+              future: _getLocalResults(),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState ==
+                    ConnectionState.waiting) {
+                  return Center(
+                    child: CircularProgressIndicator(
+                      color: emeraldGreen,
+                    ),
+                  );
+                }
 
-                // Pending Section
-                _buildSectionTitle("PENDING DATA NODES"),
-                _buildSyncCard(
-                  "Algebra Basics (Video)",
-                  "15 MB · Queued 2h ago",
-                  Icons.cloud_upload_rounded,
-                  pendingOrange,
-                  surfaceDark: surfaceDark,
-                  isPending: true,
-                ),
-                _buildSyncCard(
-                  "Quiz Results: Chapter 5",
-                  "0.2 MB · Queued 1h ago",
-                  Icons.cloud_upload_rounded,
-                  pendingOrange,
-                  surfaceDark: surfaceDark,
-                  isPending: true,
-                ),
+                var results = snapshot.data ?? [];
+                var synced = results
+                    .where(
+                      (r) =>
+                          r['status'] == 'Graded' &&
+                          r['is_published'] == 1,
+                    )
+                    .toList();
+                var pending = results
+                    .where(
+                      (r) =>
+                          r['status'] == 'Pending' ||
+                          r['is_published'] == 0,
+                    )
+                    .toList();
 
-                const SizedBox(height: 30),
+                return ListView(
+                  padding: const EdgeInsets.all(24),
+                  children: [
+                    _buildCloudHeader(
+                      surfaceDark,
+                      emeraldGreen,
+                    ),
+                    const SizedBox(height: 35),
 
-                // Synced Section
-                _buildSectionTitle("VERIFIED ARCHIVE"),
-                _buildSyncCard(
-                  "Photosynthesis Lesson",
-                  "Verified yesterday",
-                  Icons.verified_user_rounded,
-                  emeraldGreen,
-                  surfaceDark: surfaceDark,
-                  isPending: false,
-                ),
-                _buildSyncCard(
-                  "Cell Division Diagram",
-                  "Verified 2 days ago",
-                  Icons.verified_user_rounded,
-                  emeraldGreen,
-                  surfaceDark: surfaceDark,
-                  isPending: false,
-                ),
-              ],
+                    if (pending.isNotEmpty) ...[
+                      _buildSectionTitle(
+                        "PENDING DATA NODES (LOCAL)",
+                      ),
+                      ...pending.map(
+                        (r) => _buildSyncCard(
+                          r['quiz_title'] ?? "Quiz Module",
+                          "Awaiting Cloud Evaluation",
+                          Icons.cloud_upload_rounded,
+                          pendingOrange,
+                          surfaceDark: surfaceDark,
+                          isPending: true,
+                        ),
+                      ),
+                      const SizedBox(height: 30),
+                    ],
+
+                    if (synced.isNotEmpty) ...[
+                      _buildSectionTitle(
+                        "VERIFIED CLOUD ARCHIVE",
+                      ),
+                      ...synced.map(
+                        (r) => _buildSyncCard(
+                          r['quiz_title'] ?? "Quiz Module",
+                          "Verified Score: ${r['total_marks']}/${r['max_marks']}",
+                          Icons.verified_user_rounded,
+                          emeraldGreen,
+                          surfaceDark: surfaceDark,
+                          isPending: false,
+                        ),
+                      ),
+                    ],
+
+                    if (results.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 40.0),
+                        child: Text(
+                          "No records found in local node.\nTurn on Internet & click Sync below to pull from Cloud.",
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Colors.white24,
+                            height: 1.5,
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
             ),
           ),
 
-          // Bottom Sync Button
-          _buildSyncButton(emeraldGreen, bgDark),
+          // 🔥 THE MAGIC 1-CLICK CLOUD SYNC BUTTON 🔥
+          Container(
+            padding: const EdgeInsets.fromLTRB(
+              24,
+              20,
+              24,
+              40,
+            ),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [bgDark.withOpacity(0.0), bgDark],
+              ),
+            ),
+            child: ElevatedButton.icon(
+              onPressed: _isSyncing
+                  ? null
+                  : _runAutomaticCloudSync,
+              icon: _isSyncing
+                  ? SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        color: bgDark,
+                        strokeWidth: 2,
+                      ),
+                    )
+                  : const Icon(
+                      Icons.cloud_download_rounded,
+                      size: 22,
+                    ),
+              label: Text(
+                _isSyncing
+                    ? "FETCHING FROM CLOUD..."
+                    : "SYNC FROM CLOUD",
+                style: const TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 16,
+                  letterSpacing: 1,
+                ),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: emeraldGreen,
+                foregroundColor: bgDark,
+                minimumSize: const Size(
+                  double.infinity,
+                  64,
+                ),
+                elevation: 8,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildOfflineHeader(Color surface, Color red) {
+  Widget _buildCloudHeader(Color surface, Color color) {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: surface,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: red.withOpacity(0.2)),
+        border: Border.all(color: color.withOpacity(0.2)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(0.2),
@@ -131,55 +334,55 @@ class SyncStatusScreen extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: red.withOpacity(0.1),
+              color: color.withOpacity(0.1),
               borderRadius: BorderRadius.circular(16),
             ),
             child: Icon(
-              Icons.wifi_off_rounded,
-              color: red,
+              Icons.cloud_sync_rounded,
+              color: color,
               size: 28,
             ),
           ),
           const SizedBox(width: 18),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                "Link Disconnected",
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 18,
-                  color: Colors.white,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  "Cloud Connection",
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 18,
+                    color: Colors.white,
+                  ),
                 ),
-              ),
-              Text(
-                "2 nodes awaiting uplink",
-                style: TextStyle(
-                  color: Colors.white.withOpacity(0.38),
-                  fontSize: 13,
+                Text(
+                  "ZeroNet Hybrid Active",
+                  style: TextStyle(
+                    color: Colors.white.withOpacity(0.38),
+                    fontSize: 13,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildSectionTitle(String title) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16, left: 4),
-      child: Text(
-        title,
-        style: const TextStyle(
-          color: Colors.white24,
-          fontSize: 11,
-          fontWeight: FontWeight.w900,
-          letterSpacing: 1.5,
-        ),
+  Widget _buildSectionTitle(String title) => Padding(
+    padding: const EdgeInsets.only(bottom: 16, left: 4),
+    child: Text(
+      title,
+      style: const TextStyle(
+        color: Colors.white24,
+        fontSize: 11,
+        fontWeight: FontWeight.w900,
+        letterSpacing: 1.5,
       ),
-    );
-  }
+    ),
+  );
 
   Widget _buildSyncCard(
     String title,
@@ -247,41 +450,6 @@ class SyncStatusScreen extends StatelessWidget {
             size: 20,
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildSyncButton(Color emerald, Color bg) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(24, 20, 24, 40),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [bg.withOpacity(0.0), bg],
-        ),
-      ),
-      child: ElevatedButton.icon(
-        onPressed: () {},
-        icon: const Icon(Icons.sync_rounded, size: 22),
-        label: const Text(
-          "INITIALIZE SYNC",
-          style: TextStyle(
-            fontWeight: FontWeight.w900,
-            fontSize: 16,
-            letterSpacing: 1,
-          ),
-        ),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: emerald,
-          foregroundColor: bg,
-          minimumSize: const Size(double.infinity, 64),
-          elevation: 8,
-          shadowColor: emerald.withOpacity(0.4),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
-        ),
       ),
     );
   }

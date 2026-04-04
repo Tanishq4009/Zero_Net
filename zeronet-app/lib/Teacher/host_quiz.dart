@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:connectivity_plus/connectivity_plus.dart'; // NAYA IMPORT
 import 'package:zero_net_final/Student/evaluation.dart';
 import 'package:zero_net_final/quiz_database.dart';
 import 'package:zero_net_final/result_database.dart';
@@ -27,8 +28,9 @@ class _HostQuizScreenState extends State<HostQuizScreen> {
   String serverIp = "Detecting...";
   List<Map<String, String>> connectedStudents = [];
   bool isExamStarted = false;
-  int currentStep = 0;
+  int currentStep = 0; // 0: Start, 1: Hotspot, 2: Lobby
 
+  // MATRIX THEME COLORS
   final Color bgDark = const Color(0xFF0F172A);
   final Color surfaceDark = const Color(0xFF1E293B);
   final Color emeraldGreen = const Color(0xFF10B981);
@@ -82,6 +84,7 @@ class _HostQuizScreenState extends State<HostQuizScreen> {
         ].request();
       }
 
+      // Bind to any IPv4, standard for hotspot hosting
       _server = await HttpServer.bind(
         InternetAddress.anyIPv4,
         8080,
@@ -126,7 +129,7 @@ class _HostQuizScreenState extends State<HostQuizScreen> {
             "server_ip": serverIp,
           });
         }
-        // 3. ROUTE: RECEIVE RESULTS (POST REQUEST) - THE FIX IS HERE
+        // 3. ROUTE: RECEIVE RESULTS (POST REQUEST)
         else if (request.uri.path == '/submit_results' &&
             request.method == 'POST') {
           try {
@@ -139,7 +142,6 @@ class _HostQuizScreenState extends State<HostQuizScreen> {
             Map<String, dynamic> responses =
                 data['responses'] ?? {};
 
-            // Calculate auto-score
             int mcqMarks = await _calculateScore(
               qId,
               responses,
@@ -148,7 +150,6 @@ class _HostQuizScreenState extends State<HostQuizScreen> {
                 .getQuestionsForQuiz(qId);
             int totalQs = allQs.length;
 
-            // SAVE TO SQLITE
             await ResultDatabase.instance.insertResult({
               'quiz_id': qId,
               'quiz_title':
@@ -171,8 +172,6 @@ class _HostQuizScreenState extends State<HostQuizScreen> {
             print(
               "[SERVER] Data archived for student: ${data['student_name']}",
             );
-
-            // IMPORTANT: Send success response back to student to close the loop
             _sendResponse(request, {
               "status": "SUCCESS",
               "message": "Archived",
@@ -191,6 +190,23 @@ class _HostQuizScreenState extends State<HostQuizScreen> {
         // 4. ROUTE: Complete Exam (Disconnect)
         else if (request.uri.path == '/complete_exam') {
           _sendResponse(request, {"status": "removed"});
+        }
+        // 5. ROUTE: Fetch Results for Sync
+        else if (request.uri.path == '/get_my_results') {
+          final studentId =
+              request.uri.queryParameters['student_id'];
+          final results = await ResultDatabase
+              .instance
+              .database
+              .then((db) {
+                return db.query(
+                  'student_results',
+                  where:
+                      'student_id = ? AND is_published = 1',
+                  whereArgs: [studentId],
+                );
+              });
+          _sendResponse(request, results);
         } else {
           _sendError(
             request,
@@ -217,18 +233,14 @@ class _HostQuizScreenState extends State<HostQuizScreen> {
     }
   }
 
-  // --- HELPER: SEND SUCCESS RESPONSE ---
-  void _sendResponse(
-    HttpRequest request,
-    Map<String, dynamic> data,
-  ) {
+  void _sendResponse(HttpRequest request, dynamic data) {
     try {
       request.response
         ..statusCode = HttpStatus.ok
         ..headers.contentType = ContentType.json
         ..headers.add("Access-Control-Allow-Origin", "*")
         ..write(jsonEncode(data))
-        ..close(); // Connection closed properly
+        ..close();
     } catch (e) {
       print("Error sending response: $e");
     }
@@ -249,36 +261,69 @@ class _HostQuizScreenState extends State<HostQuizScreen> {
     }
   }
 
-  // IP Detection and UI logic...
+  // --- 🔥 SMART IP DETECTION & NETWORK CHECK 🔥 ---
   Future<void> _finalizeAndLive() async {
+    // 1. Check for Mobile Data
+    var connectivityResults = await Connectivity()
+        .checkConnectivity();
+    if (connectivityResults.contains(
+      ConnectivityResult.mobile,
+    )) {
+      _showSnackBar(
+        "CRITICAL: Turn off Mobile Data to prevent connection drops!",
+      );
+    }
+
     _showLoading();
-    await Future.delayed(const Duration(seconds: 1));
+    await Future.delayed(
+      const Duration(seconds: 1),
+    ); // Buffer for hardware
+
     try {
       List<NetworkInterface> interfaces =
           await NetworkInterface.list(
             includeLoopback: false,
             type: InternetAddressType.IPv4,
           );
+
       String? detectedIp;
+
+      // 2. Smart filtering: Prioritize Hotspot IP format (192.168.x.x)
       for (var interface in interfaces) {
         for (var addr in interface.addresses) {
           if (!addr.isLoopback) {
-            detectedIp = addr.address;
-            break;
+            if (addr.address.startsWith("192.168.")) {
+              detectedIp = addr.address;
+              break;
+            }
+            // Fallback
+            detectedIp ??= addr.address;
           }
         }
+        if (detectedIp != null &&
+            detectedIp.startsWith("192.168."))
+          break;
       }
+
       Navigator.pop(context);
       setState(() {
+        // Fallback to standard android hotspot IP if none detected
         serverIp = detectedIp ?? "192.168.43.1";
         currentStep = 2;
       });
     } catch (e) {
       Navigator.pop(context);
-      _showSnackBar("IP Detection Error");
+      _showSnackBar(
+        "IP Detection Alert. Defaulting to standard Hotspot IP.",
+      );
+      setState(() {
+        serverIp = "192.168.43.1"; // Ultimate fallback
+        currentStep = 2;
+      });
     }
   }
 
+  // --- UI BUILDING ---
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -428,6 +473,7 @@ class _HostQuizScreenState extends State<HostQuizScreen> {
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   color: emeraldGreen,
+                  fontSize: 16,
                 ),
               ),
             ],
@@ -494,10 +540,10 @@ class _HostQuizScreenState extends State<HostQuizScreen> {
                 ),
               ),
               subtitle: Text(
-                "ID: ${connectedStudents[i]['id']}",
+                "ID: ${connectedStudents[i]['id']}\nIP: ${connectedStudents[i]['ip']}",
                 style: const TextStyle(
                   color: Colors.white38,
-                  fontSize: 12,
+                  fontSize: 11,
                 ),
               ),
               trailing: IconButton(
@@ -568,6 +614,7 @@ class _HostQuizScreenState extends State<HostQuizScreen> {
 
   void _showLoading() => showDialog(
     context: context,
+    barrierDismissible: false,
     builder: (c) => Center(
       child: CircularProgressIndicator(color: emeraldGreen),
     ),
@@ -576,7 +623,7 @@ class _HostQuizScreenState extends State<HostQuizScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(m),
-          backgroundColor: surfaceDark,
+          backgroundColor: Colors.redAccent,
           behavior: SnackBarBehavior.floating,
         ),
       );

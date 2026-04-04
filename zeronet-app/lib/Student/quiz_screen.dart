@@ -85,7 +85,15 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
       try {
         List<String> parts = code.split('|');
         lastScannedIp = parts[3].trim();
+
+        // 🔥 Save IP for future Cloud Sync
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('host_ip', lastScannedIp!);
+
+        // User ko WiFi settings screen dikhao
         await _showConnectionDialog(parts[1], parts[2]);
+
+        // Jab user "INITIALIZED" dabayega, tab ye call hoga
         _registerStudent();
       } catch (e) {
         _notify("Invalid QR Data Node", error: true);
@@ -95,9 +103,10 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
     }
   }
 
-  // --- 2. REGISTER LOGIC ---
+  // --- 2. REGISTER LOGIC (SIMPLE & DIRECT) ---
   Future<void> _registerStudent() async {
     if (lastScannedIp == null) return;
+
     _notify("Establishing secure uplink...");
 
     try {
@@ -117,6 +126,8 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
       if (response.statusCode == 200) {
         setState(() => isRegistered = true);
         _notify("Uplink Verified! Node added to lobby.");
+      } else {
+        _notify("Host rejected the uplink.", error: true);
       }
     } catch (e) {
       _notify(
@@ -154,7 +165,6 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
         var data = jsonDecode(res.body);
         if (!mounted) return;
 
-        // Passing savedName and savedId to Exam Screen
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
@@ -308,7 +318,6 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
               padding: const EdgeInsets.all(30),
               child: Column(
                 children: [
-                  // IDENTITY NODE CARD
                   _buildIdentityNode(),
                   const SizedBox(height: 40),
 
@@ -330,6 +339,7 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
                   ],
 
                   const SizedBox(height: 25),
+
                   _actionButton(
                     label: isRegistered
                         ? "LINK ESTABLISHED"
