@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:zero_net_final/home_screen.dart';
+import 'package:zero_net_final/home_screen.dart'; // Welcome Screen
+import 'package:zero_net_final/Student/student_dashboard.dart';
+import 'package:zero_net_final/Student/lesson_library.dart';
+import 'package:zero_net_final/Student/quiz_screen.dart'; // JoinQuizScreen
+import 'package:zero_net_final/Student/my_progress.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -11,7 +15,6 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  // MATRIX THEME PALETTE
   final Color bgDark = const Color(0xFF0F172A);
   final Color surfaceDark = const Color(0xFF1E293B);
   final Color emeraldGreen = const Color(0xFF10B981);
@@ -20,8 +23,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String userName = "Loading...";
   String userId = "---";
   String userRole = "---";
-
-  bool _isSecureMode = true; // Dummy toggle state for UI
+  bool _isSecureMode = true;
 
   @override
   void initState() {
@@ -29,7 +31,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _loadUserProfile();
   }
 
-  // --- LOGIC: LOAD PROFILE FROM PREFS ---
   Future<void> _loadUserProfile() async {
     final prefs = await SharedPreferences.getInstance();
     setState(() {
@@ -41,9 +42,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     });
   }
 
-  // --- LOGIC: FACTORY RESET (LOGOUT) ---
   Future<void> _factoryReset() async {
-    // Show confirmation dialog first
     bool? confirm = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
@@ -99,13 +98,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
 
     if (confirm == true) {
-      // Clear all SharedPreferences
       final prefs = await SharedPreferences.getInstance();
       await prefs.clear();
-
       if (!mounted) return;
-
-      // Navigate to Welcome Screen and clear navigation stack
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(
           builder: (context) => const WelcomeScreen(),
@@ -129,6 +124,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           style: TextStyle(
             color: Colors.white,
             fontWeight: FontWeight.bold,
+            fontSize: 18,
           ),
         ),
       ),
@@ -138,120 +134,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // 1. PROFILE SECTION
-            Text(
-              "ACTIVE IDENTITY",
-              style: TextStyle(
-                color: emeraldGreen.withOpacity(0.7),
-                fontSize: 11,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 1.5,
-              ),
-            ),
+            _buildSectionLabel("ACTIVE IDENTITY"),
             const SizedBox(height: 15),
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: surfaceDark,
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(
-                  color: emeraldGreen.withOpacity(0.2),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.2),
-                    blurRadius: 15,
-                    offset: const Offset(0, 8),
-                  ),
-                ],
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 60,
-                    height: 60,
-                    decoration: BoxDecoration(
-                      color: emeraldGreen.withOpacity(0.1),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: emeraldGreen.withOpacity(
-                          0.3,
-                        ),
-                      ),
-                    ),
-                    child: Icon(
-                      userRole == 'teacher'
-                          ? Icons
-                                .admin_panel_settings_rounded
-                          : Icons.person_rounded,
-                      color: emeraldGreen,
-                      size: 30,
-                    ),
-                  ),
-                  const SizedBox(width: 20),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment:
-                          CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          padding:
-                              const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                          decoration: BoxDecoration(
-                            color: emeraldGreen.withOpacity(
-                              0.1,
-                            ),
-                            borderRadius:
-                                BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            userRole.toUpperCase() +
-                                " NODE",
-                            style: TextStyle(
-                              color: emeraldGreen,
-                              fontSize: 9,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 1,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          userName,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 20,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          "ID: $userId",
-                          style: const TextStyle(
-                            color: Colors.white38,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            _buildProfileCard(),
+
             const SizedBox(height: 40),
 
-            // 2. SYSTEM TOGGLES (Visual only, to make it look like a real settings page)
-            Text(
-              "TERMINAL CONFIGURATION",
-              style: TextStyle(
-                color: emeraldGreen.withOpacity(0.7),
-                fontSize: 11,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 1.5,
-              ),
-            ),
+            // 2. SYSTEM TOGGLES
+            _buildSectionLabel("TERMINAL CONFIGURATION"),
             const SizedBox(height: 15),
             Container(
               decoration: BoxDecoration(
@@ -301,74 +191,148 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ],
               ),
             ),
+
             const SizedBox(height: 40),
 
-            // 3. DANGER ZONE (Factory Reset)
-            Text(
+            // 3. DANGER ZONE
+            _buildSectionLabel(
               "DANGER ZONE",
-              style: TextStyle(
-                color: criticalRed.withOpacity(0.8),
-                fontSize: 11,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 1.5,
-              ),
+              color: criticalRed,
             ),
             const SizedBox(height: 15),
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: criticalRed.withOpacity(0.05),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(
-                  color: criticalRed.withOpacity(0.2),
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment:
-                    CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    "Factory resetting the terminal will erase your local identity. You will need to re-authenticate on the next startup.",
-                    style: TextStyle(
-                      color: Colors.white60,
-                      fontSize: 13,
-                      height: 1.5,
-                    ),
-                  ),
-                  const SizedBox(height: 25),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 55,
-                    child: ElevatedButton.icon(
-                      onPressed: _factoryReset,
-                      icon: const Icon(
-                        Icons.power_settings_new_rounded,
-                        size: 20,
-                      ),
-                      label: const Text(
-                        "FACTORY RESET TERMINAL",
-                        style: TextStyle(
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 1,
-                        ),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: criticalRed,
-                        foregroundColor: bgDark,
-                        shape: RoundedRectangleBorder(
-                          borderRadius:
-                              BorderRadius.circular(16),
-                        ),
-                        elevation: 0,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            _buildDangerZone(),
+
             const SizedBox(height: 40),
           ],
         ),
+      ),
+      bottomNavigationBar: _buildBottomNav(context),
+    );
+  }
+
+  // --- UI WIDGETS ---
+
+  Widget _buildSectionLabel(String label, {Color? color}) {
+    return Text(
+      label,
+      style: TextStyle(
+        color: color ?? emeraldGreen.withOpacity(0.7),
+        fontSize: 10,
+        fontWeight: FontWeight.w900,
+        letterSpacing: 1.5,
+      ),
+    );
+  }
+
+  Widget _buildProfileCard() {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: surfaceDark,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: emeraldGreen.withOpacity(0.2),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.2),
+            blurRadius: 15,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 30,
+            backgroundColor: emeraldGreen.withOpacity(0.1),
+            child: Icon(
+              userRole == 'teacher'
+                  ? Icons.admin_panel_settings_rounded
+                  : Icons.person_rounded,
+              color: emeraldGreen,
+              size: 30,
+            ),
+          ),
+          const SizedBox(width: 20),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  userName,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 18,
+                  ),
+                ),
+                Text(
+                  "ID: $userId",
+                  style: const TextStyle(
+                    color: Colors.white38,
+                    fontSize: 12,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  userRole.toUpperCase() + " NODE",
+                  style: TextStyle(
+                    color: emeraldGreen,
+                    fontSize: 9,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDangerZone() {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: criticalRed.withOpacity(0.05),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: criticalRed.withOpacity(0.2),
+        ),
+      ),
+      child: Column(
+        children: [
+          const Text(
+            "Purging terminal data will erase all local configurations and identity records.",
+            style: TextStyle(
+              color: Colors.white60,
+              fontSize: 12,
+              height: 1.5,
+            ),
+          ),
+          const SizedBox(height: 20),
+          SizedBox(
+            width: double.infinity,
+            height: 55,
+            child: ElevatedButton.icon(
+              onPressed: _factoryReset,
+              icon: const Icon(
+                Icons.power_settings_new_rounded,
+                size: 20,
+              ),
+              label: const Text("FACTORY RESET"),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: criticalRed,
+                foregroundColor: bgDark,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -380,34 +344,110 @@ class _SettingsScreenState extends State<SettingsScreen> {
     Widget? trailing,
   }) {
     return ListTile(
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 20,
-        vertical: 8,
-      ),
-      leading: Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: emeraldGreen.withOpacity(0.1),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Icon(icon, color: emeraldGreen, size: 20),
-      ),
+      leading: Icon(icon, color: emeraldGreen, size: 20),
       title: Text(
         title,
         style: const TextStyle(
           color: Colors.white,
           fontWeight: FontWeight.bold,
-          fontSize: 15,
+          fontSize: 14,
         ),
       ),
       subtitle: Text(
         subtitle,
         style: const TextStyle(
           color: Colors.white38,
-          fontSize: 12,
+          fontSize: 11,
         ),
       ),
       trailing: trailing,
+    );
+  }
+
+  Widget _buildBottomNav(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        border: Border(
+          top: BorderSide(
+            color: Colors.white.withOpacity(0.05),
+            width: 1,
+          ),
+        ),
+      ),
+      child: BottomNavigationBar(
+        currentIndex: 4, // Profile is active
+        onTap: (index) {
+          if (index == 0)
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (c) => const StudentDashboard(),
+              ),
+            );
+          if (index == 1)
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (c) => const LessonLibrary(),
+              ),
+            );
+          if (index == 2)
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (c) => const JoinQuizScreen(),
+              ),
+            );
+          if (index == 3)
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (c) => const MyProgressScreen(),
+              ),
+            );
+        },
+        type: BottomNavigationBarType.fixed,
+        backgroundColor: bgDark,
+        selectedItemColor: emeraldGreen,
+        unselectedItemColor: Colors.white24,
+        showSelectedLabels: true,
+        showUnselectedLabels: true,
+        selectedFontSize: 10,
+        unselectedFontSize: 10,
+        items: [
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.grid_view_rounded),
+            label: 'Terminal',
+          ),
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.book_rounded),
+            label: 'Library',
+          ),
+          BottomNavigationBarItem(
+            icon: Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: emeraldGreen,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.bolt_rounded,
+                color: bgDark,
+                size: 20,
+              ),
+            ),
+            label: '',
+          ),
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.analytics_rounded),
+            label: 'Stats',
+          ),
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.account_circle_rounded),
+            label: 'Profile',
+          ),
+        ],
+      ),
     );
   }
 }

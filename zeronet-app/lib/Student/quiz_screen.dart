@@ -6,6 +6,10 @@ import 'package:app_settings/app_settings.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zero_net_final/Student/exam_screen.dart';
+import 'package:zero_net_final/Student/student_dashboard.dart';
+import 'package:zero_net_final/Student/lesson_library.dart';
+import 'package:zero_net_final/Student/my_progress.dart';
+import 'package:zero_net_final/Teacher/settings.dart'; // Settings Screen
 
 class JoinQuizScreen extends StatefulWidget {
   const JoinQuizScreen({super.key});
@@ -26,7 +30,6 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
   bool isRegistered = false;
   bool isSyncing = false;
 
-  // Identity from SharedPreferences
   String savedName = "Loading...";
   String savedId = "---";
 
@@ -36,7 +39,6 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
     _loadIdentity();
   }
 
-  // --- LOGIC: LOAD IDENTITY ---
   Future<void> _loadIdentity() async {
     final prefs = await SharedPreferences.getInstance();
     setState(() {
@@ -46,7 +48,6 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
     });
   }
 
-  // --- NOTIFICATION HELPER ---
   void _notify(String msg, {bool error = false}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -86,14 +87,10 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
         List<String> parts = code.split('|');
         lastScannedIp = parts[3].trim();
 
-        // 🔥 Save IP for future Cloud Sync
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('host_ip', lastScannedIp!);
 
-        // User ko WiFi settings screen dikhao
         await _showConnectionDialog(parts[1], parts[2]);
-
-        // Jab user "INITIALIZED" dabayega, tab ye call hoga
         _registerStudent();
       } catch (e) {
         _notify("Invalid QR Data Node", error: true);
@@ -103,10 +100,9 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
     }
   }
 
-  // --- 2. REGISTER LOGIC (SIMPLE & DIRECT) ---
+  // --- 2. REGISTER LOGIC ---
   Future<void> _registerStudent() async {
     if (lastScannedIp == null) return;
-
     _notify("Establishing secure uplink...");
 
     try {
@@ -140,9 +136,9 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
   // --- 3. SYNC & START LOGIC ---
   Future<void> _syncQuiz() async {
     setState(() => isSyncing = true);
-
     var connectivity = await Connectivity()
         .checkConnectivity();
+
     if (connectivity.contains(ConnectivityResult.mobile)) {
       _notify(
         "SECURITY ALERT: DISCONNECT MOBILE DATA!",
@@ -164,7 +160,6 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
       if (res.statusCode == 200) {
         var data = jsonDecode(res.body);
         if (!mounted) return;
-
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
@@ -191,7 +186,355 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
     }
   }
 
-  // --- UI DIALOGS ---
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: bgDark,
+      body: Column(
+        children: [
+          _buildHeader(),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(30),
+              child: Column(
+                children: [
+                  _buildIdentityNode(),
+                  const SizedBox(height: 40),
+                  if (!isRegistered) ...[
+                    _buildStepInfo(
+                      "01",
+                      "ESTABLISH HANDSHAKE",
+                    ),
+                  ] else ...[
+                    _buildStepInfo(
+                      "✓",
+                      "HANDSHAKE VERIFIED",
+                    ),
+                    const SizedBox(height: 40),
+                    _buildStepInfo(
+                      "02",
+                      "TERMINAL SYNCHRONIZATION",
+                    ),
+                  ],
+                  const SizedBox(height: 25),
+                  _actionButton(
+                    label: isRegistered
+                        ? "LINK ESTABLISHED"
+                        : "INITIALIZE SCAN",
+                    icon: isRegistered
+                        ? Icons.verified_user_rounded
+                        : Icons.sensors_rounded,
+                    onPressed: isRegistered
+                        ? null
+                        : _openScanner,
+                    color: isRegistered
+                        ? emeraldGreen
+                        : const Color(0xFF3B82F6),
+                  ),
+                  if (isRegistered) ...[
+                    const SizedBox(height: 20),
+                    _actionButton(
+                      label: isSyncing
+                          ? "SYNCING..."
+                          : "LAUNCH EXAMINATION",
+                      icon: Icons.power_rounded,
+                      onPressed: isSyncing
+                          ? null
+                          : _syncQuiz,
+                      color: Colors.orange.shade800,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+      bottomNavigationBar: _buildBottomNav(context),
+    );
+  }
+
+  // --- UI WIDGETS ---
+
+  Widget _buildBottomNav(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        border: Border(
+          top: BorderSide(
+            color: Colors.white.withOpacity(0.05),
+            width: 1,
+          ),
+        ),
+      ),
+      child: BottomNavigationBar(
+        currentIndex: 2, // Join Quiz (Bolt) is active
+        onTap: (index) {
+          if (index == 0)
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (c) => const StudentDashboard(),
+              ),
+            );
+          if (index == 1)
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (c) => const LessonLibrary(),
+              ),
+            );
+          // Index 2 is current
+          if (index == 3)
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (c) => const MyProgressScreen(),
+              ),
+            );
+          if (index == 4)
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (c) => const SettingsScreen(),
+              ),
+            );
+        },
+        type: BottomNavigationBarType.fixed,
+        backgroundColor: bgDark,
+        selectedItemColor: emeraldGreen,
+        unselectedItemColor: Colors.white24,
+        showSelectedLabels: true,
+        showUnselectedLabels: true,
+        selectedFontSize: 10,
+        unselectedFontSize: 10,
+        items: [
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.grid_view_rounded),
+            label: 'Terminal',
+          ),
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.book_rounded),
+            label: 'Library',
+          ),
+          BottomNavigationBarItem(
+            icon: Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: emeraldGreen,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.bolt_rounded,
+                color: bgDark,
+                size: 20,
+              ),
+            ),
+            label: '',
+          ),
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.analytics_rounded),
+            label: 'Stats',
+          ),
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.account_circle_rounded),
+            label: 'Profile',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHeader() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.only(
+        top: 70,
+        bottom: 40,
+        left: 30,
+        right: 30,
+      ),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [const Color(0xFF1E293B), bgDark],
+        ),
+        borderRadius: const BorderRadius.vertical(
+          bottom: Radius.circular(40),
+        ),
+        border: Border(
+          bottom: BorderSide(
+            color: emeraldGreen.withOpacity(0.1),
+          ),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            "UPLINK MODULE",
+            style: TextStyle(
+              color: emeraldGreen,
+              fontSize: 11,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 2,
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            "Join Session",
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 32,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            "Secure link via host terminal QR.",
+            style: TextStyle(
+              color: Colors.white38,
+              fontSize: 14,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildIdentityNode() {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: surfaceDark,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: Colors.white.withOpacity(0.05),
+        ),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            backgroundColor: emeraldGreen.withOpacity(0.1),
+            child: Icon(
+              Icons.person_outline_rounded,
+              color: emeraldGreen,
+            ),
+          ),
+          const SizedBox(width: 15),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  "ACTIVE NODE",
+                  style: TextStyle(
+                    color: emeraldGreen,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.5,
+                  ),
+                ),
+                Text(
+                  savedName,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                ),
+                Text(
+                  "ID: $savedId",
+                  style: TextStyle(
+                    color: textSecondary,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStepInfo(String step, String title) {
+    return Row(
+      children: [
+        Container(
+          width: 30,
+          height: 30,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: emeraldGreen.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: emeraldGreen.withOpacity(0.2),
+            ),
+          ),
+          child: Text(
+            step,
+            style: TextStyle(
+              color: emeraldGreen,
+              fontWeight: FontWeight.bold,
+              fontSize: 10,
+            ),
+          ),
+        ),
+        const SizedBox(width: 15),
+        Text(
+          title,
+          style: const TextStyle(
+            fontWeight: FontWeight.w900,
+            color: Colors.white54,
+            fontSize: 12,
+            letterSpacing: 1,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _actionButton({
+    required String label,
+    required IconData icon,
+    required VoidCallback? onPressed,
+    required Color color,
+  }) {
+    bool isDisabled = onPressed == null;
+    return SizedBox(
+      width: double.infinity,
+      height: 65,
+      child: ElevatedButton.icon(
+        onPressed: onPressed,
+        icon: Icon(
+          icon,
+          color: isDisabled ? Colors.white24 : Colors.white,
+          size: 22,
+        ),
+        label: Text(
+          label,
+          style: TextStyle(
+            color: isDisabled
+                ? Colors.white24
+                : Colors.white,
+            fontWeight: FontWeight.w900,
+            fontSize: 16,
+            letterSpacing: 1,
+          ),
+        ),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: color,
+          disabledBackgroundColor: surfaceDark,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          elevation: isDisabled ? 0 : 8,
+        ),
+      ),
+    );
+  }
+
   Future<void> _showConnectionDialog(
     String ssid,
     String pass,
@@ -291,9 +634,6 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
             style: ElevatedButton.styleFrom(
               backgroundColor: emeraldGreen,
               foregroundColor: bgDark,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
             ),
             child: const Text(
               "INITIALIZED",
@@ -304,276 +644,10 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
       ),
     );
   }
-
-  // --- UI BUILDING ---
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: bgDark,
-      body: Column(
-        children: [
-          _buildHeader(),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(30),
-              child: Column(
-                children: [
-                  _buildIdentityNode(),
-                  const SizedBox(height: 40),
-
-                  if (!isRegistered) ...[
-                    _buildStepInfo(
-                      "01",
-                      "ESTABLISH HANDSHAKE",
-                    ),
-                  ] else ...[
-                    _buildStepInfo(
-                      "✓",
-                      "HANDSHAKE VERIFIED",
-                    ),
-                    const SizedBox(height: 40),
-                    _buildStepInfo(
-                      "02",
-                      "TERMINAL SYNCHRONIZATION",
-                    ),
-                  ],
-
-                  const SizedBox(height: 25),
-
-                  _actionButton(
-                    label: isRegistered
-                        ? "LINK ESTABLISHED"
-                        : "INITIALIZE SCAN",
-                    icon: isRegistered
-                        ? Icons.verified_user_rounded
-                        : Icons.sensors_rounded,
-                    onPressed: isRegistered
-                        ? null
-                        : _openScanner,
-                    color: isRegistered
-                        ? emeraldGreen
-                        : const Color(0xFF3B82F6),
-                  ),
-
-                  if (isRegistered) ...[
-                    const SizedBox(height: 20),
-                    _actionButton(
-                      label: isSyncing
-                          ? "SYNCING..."
-                          : "LAUNCH EXAMINATION",
-                      icon: Icons.power_rounded,
-                      onPressed: isSyncing
-                          ? null
-                          : _syncQuiz,
-                      color: Colors.orange.shade800,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildIdentityNode() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: surfaceDark,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: Colors.white.withOpacity(0.05),
-        ),
-      ),
-      child: Row(
-        children: [
-          CircleAvatar(
-            backgroundColor: emeraldGreen.withOpacity(0.1),
-            child: Icon(
-              Icons.person_outline_rounded,
-              color: emeraldGreen,
-            ),
-          ),
-          const SizedBox(width: 15),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  "ACTIVE NODE",
-                  style: TextStyle(
-                    color: emeraldGreen,
-                    fontSize: 9,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1.5,
-                  ),
-                ),
-                Text(
-                  savedName,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                  ),
-                ),
-                Text(
-                  "ID: $savedId",
-                  style: TextStyle(
-                    color: textSecondary,
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildHeader() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.only(
-        top: 70,
-        bottom: 40,
-        left: 30,
-        right: 30,
-      ),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [const Color(0xFF1E293B), bgDark],
-        ),
-        borderRadius: const BorderRadius.vertical(
-          bottom: Radius.circular(40),
-        ),
-        border: Border(
-          bottom: BorderSide(
-            color: emeraldGreen.withOpacity(0.1),
-          ),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            "UPLINK MODULE",
-            style: TextStyle(
-              color: emeraldGreen,
-              fontSize: 11,
-              fontWeight: FontWeight.w900,
-              letterSpacing: 2,
-            ),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            "Join Session",
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 32,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            "Secure link via host terminal QR.",
-            style: TextStyle(
-              color: Colors.white38,
-              fontSize: 14,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStepInfo(String step, String title) {
-    return Row(
-      children: [
-        Container(
-          width: 30,
-          height: 30,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: emeraldGreen.withOpacity(0.1),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-              color: emeraldGreen.withOpacity(0.2),
-            ),
-          ),
-          child: Text(
-            step,
-            style: TextStyle(
-              color: emeraldGreen,
-              fontWeight: FontWeight.bold,
-              fontSize: 10,
-            ),
-          ),
-        ),
-        const SizedBox(width: 15),
-        Text(
-          title,
-          style: const TextStyle(
-            fontWeight: FontWeight.w900,
-            color: Colors.white54,
-            fontSize: 12,
-            letterSpacing: 1,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _actionButton({
-    required String label,
-    required IconData icon,
-    required VoidCallback? onPressed,
-    required Color color,
-  }) {
-    bool isDisabled = onPressed == null;
-    return SizedBox(
-      width: double.infinity,
-      height: 65,
-      child: ElevatedButton.icon(
-        onPressed: onPressed,
-        icon: Icon(
-          icon,
-          color: isDisabled ? Colors.white24 : Colors.white,
-          size: 22,
-        ),
-        label: Text(
-          label,
-          style: TextStyle(
-            color: isDisabled
-                ? Colors.white24
-                : Colors.white,
-            fontWeight: FontWeight.w900,
-            fontSize: 16,
-            letterSpacing: 1,
-          ),
-        ),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: color,
-          disabledBackgroundColor: surfaceDark,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
-          elevation: isDisabled ? 0 : 8,
-          shadowColor: color.withOpacity(0.4),
-        ),
-      ),
-    );
-  }
 }
 
-// --- SCANNER OVERLAY SCREEN (UNCHANGED) ---
 class QRScannerOverlay extends StatelessWidget {
   const QRScannerOverlay({super.key});
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -596,9 +670,8 @@ class QRScannerOverlay extends StatelessWidget {
         onDetect: (capture) {
           final barcodes = capture.barcodes;
           if (barcodes.isNotEmpty &&
-              barcodes.first.rawValue != null) {
+              barcodes.first.rawValue != null)
             Navigator.pop(context, barcodes.first.rawValue);
-          }
         },
       ),
     );

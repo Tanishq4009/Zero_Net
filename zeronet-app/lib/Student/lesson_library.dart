@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:zero_net_final/content_database.dart';
+import 'package:zero_net_final/Student/student_dashboard.dart';
+import 'package:zero_net_final/Student/quiz_screen.dart'; // JoinQuizScreen
+import 'package:zero_net_final/Student/my_progress.dart';
+import 'package:zero_net_final/Teacher/settings.dart';
 
 class LessonLibrary extends StatefulWidget {
   const LessonLibrary({super.key});
@@ -30,14 +34,12 @@ class _LessonLibraryState extends State<LessonLibrary> {
     final Uri url = Uri.parse(urlString);
 
     try {
-      // PlatformDefault use karne se ye native app ya browser mein safe khulega
       if (await canLaunchUrl(url)) {
         await launchUrl(
           url,
           mode: LaunchMode.externalApplication,
         );
       } else {
-        // Fallback for modern Android
         await launchUrl(
           url,
           mode: LaunchMode.platformDefault,
@@ -56,12 +58,11 @@ class _LessonLibraryState extends State<LessonLibrary> {
     Map<String, dynamic> lesson,
   ) async {
     try {
-      // Map data explicitly to match SQLite column names exactly
       final Map<String, dynamic> dbCompatibleData = {
         'title': lesson['title'] ?? 'Untitled Node',
         'content_type': lesson['content_type'] ?? 'TEXT',
         'content_data': lesson['content_data'] ?? '',
-        'sync_status': 1, // Already synced
+        'sync_status': 1,
       };
 
       await ContentDatabase.instance.insertLesson(
@@ -72,7 +73,6 @@ class _LessonLibraryState extends State<LessonLibrary> {
         emeraldGreen,
       );
     } catch (e) {
-      debugPrint("SQL Error: $e");
       _showSnack(
         "Archive Fault: Failed to write to local node.",
         Colors.redAccent,
@@ -114,6 +114,7 @@ class _LessonLibraryState extends State<LessonLibrary> {
           style: TextStyle(
             color: Colors.white,
             fontWeight: FontWeight.bold,
+            fontSize: 18,
           ),
         ),
       ),
@@ -122,14 +123,12 @@ class _LessonLibraryState extends State<LessonLibrary> {
           _buildCacheHeader(),
           Expanded(
             child: StreamBuilder<QuerySnapshot>(
-              // Null-safe stream fetching
               stream: FirebaseFirestore.instance
                   .collection('lessons')
                   .snapshots(),
               builder: (context, snapshot) {
                 if (snapshot.hasError)
                   return _buildErrorState();
-
                 if (snapshot.connectionState ==
                     ConnectionState.waiting) {
                   return Center(
@@ -138,11 +137,9 @@ class _LessonLibraryState extends State<LessonLibrary> {
                     ),
                   );
                 }
-
                 if (!snapshot.hasData ||
-                    snapshot.data!.docs.isEmpty) {
+                    snapshot.data!.docs.isEmpty)
                   return _buildEmptyState();
-                }
 
                 final lessons = snapshot.data!.docs;
 
@@ -164,6 +161,7 @@ class _LessonLibraryState extends State<LessonLibrary> {
           ),
         ],
       ),
+      bottomNavigationBar: _buildBottomNav(context),
     );
   }
 
@@ -234,27 +232,110 @@ class _LessonLibraryState extends State<LessonLibrary> {
               ],
             ),
           ),
-          // ACTIONS
-          Row(
-            children: [
-              IconButton(
-                icon: const Icon(
-                  Icons.remove_red_eye_rounded,
-                  color: Colors.white54,
-                  size: 20,
-                ),
-                onPressed: () =>
-                    _launchURL(lesson['content_data']),
+          IconButton(
+            icon: const Icon(
+              Icons.remove_red_eye_rounded,
+              color: Colors.white54,
+              size: 20,
+            ),
+            onPressed: () =>
+                _launchURL(lesson['content_data']),
+          ),
+          IconButton(
+            icon: Icon(
+              Icons.download_for_offline_rounded,
+              color: emeraldGreen,
+              size: 20,
+            ),
+            onPressed: () => _downloadToLocal(lesson),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBottomNav(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        border: Border(
+          top: BorderSide(
+            color: Colors.white.withOpacity(0.05),
+            width: 1,
+          ),
+        ),
+      ),
+      child: BottomNavigationBar(
+        currentIndex: 1, // Library is active
+        onTap: (index) {
+          if (index == 0)
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (c) => const StudentDashboard(),
               ),
-              IconButton(
-                icon: Icon(
-                  Icons.download_for_offline_rounded,
-                  color: emeraldGreen,
-                  size: 20,
-                ),
-                onPressed: () => _downloadToLocal(lesson),
+            );
+          // Index 1 is current page
+          if (index == 2)
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (c) => const JoinQuizScreen(),
               ),
-            ],
+            );
+          if (index == 3)
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (c) => const MyProgressScreen(),
+              ),
+            );
+          if (index == 4)
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (c) => const SettingsScreen(),
+              ),
+            );
+        },
+        type: BottomNavigationBarType.fixed,
+        backgroundColor: bgDark,
+        selectedItemColor: emeraldGreen,
+        unselectedItemColor: Colors.white24,
+        showSelectedLabels: true,
+        showUnselectedLabels: true,
+        selectedFontSize: 10,
+        unselectedFontSize: 10,
+        items: [
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.grid_view_rounded),
+            label: 'Terminal',
+          ),
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.book_rounded),
+            label: 'Library',
+          ),
+          BottomNavigationBarItem(
+            icon: Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: emeraldGreen,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.bolt_rounded,
+                color: bgDark,
+                size: 20,
+              ),
+            ),
+            label: '',
+          ),
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.analytics_rounded),
+            label: 'Stats',
+          ),
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.account_circle_rounded),
+            label: 'Profile',
           ),
         ],
       ),
@@ -332,7 +413,6 @@ class _LessonLibraryState extends State<LessonLibrary> {
       ),
     ),
   );
-
   Widget _buildErrorState() => const Center(
     child: Text(
       "UPLINK FAULT: DATABASE UNREACHABLE",

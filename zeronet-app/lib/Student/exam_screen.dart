@@ -33,11 +33,12 @@ class _StudentExamScreenState
   late int _secondsRemaining;
   late List<dynamic> _questions;
 
-  final Map<int, String> _selectedAnswers = {};
+  final Map<int, String> _selectedAnswers =
+      {}; // For MCQ/TF
   final Map<int, TextEditingController> _textControllers =
-      {};
+      {}; // For Subjective
 
-  // MATRIX THEME PALETTE
+  // MATRIX THEME
   final Color bgDark = const Color(0xFF0F172A);
   final Color surfaceDark = const Color(0xFF1E293B);
   final Color emeraldGreen = const Color(0xFF10B981);
@@ -52,6 +53,14 @@ class _StudentExamScreenState
     WidgetsBinding.instance.addObserver(this);
     _setupSecurity();
     _startTimer();
+  }
+
+  // --- SECURITY PROTOCOLS ---
+  Future<void> _setupSecurity() async {
+    await ScreenProtector.preventScreenshotOn();
+    SystemChrome.setEnabledSystemUIMode(
+      SystemUiMode.immersiveSticky,
+    );
   }
 
   void _startTimer() {
@@ -69,207 +78,7 @@ class _StudentExamScreenState
     });
   }
 
-  Future<void> _setupSecurity() async {
-    await ScreenProtector.preventScreenshotOn();
-    SystemChrome.setEnabledSystemUIMode(
-      SystemUiMode.immersiveSticky,
-    );
-  }
-
-  // --- LOGIC: UPLINK TO TEACHER ---
-  Future<bool> _submitFinalPayload() async {
-    String teacherIp = widget.quizData['server_ip'] ?? "";
-    if (teacherIp.isEmpty) {
-      debugPrint("ERROR: Teacher IP node is missing.");
-      return false;
-    }
-
-    setState(() => _isSubmitting = true);
-
-    // 1. JSON Payload Taiyar Karo
-    Map<String, dynamic> studentPayload = {
-      "student_id": widget.studentId,
-      "student_name": widget.studentName,
-      "quiz_id": widget.quizData['quiz_id'],
-      "quiz_title":
-          widget.quizData['title'] ?? "Offline Quiz",
-      "submission_time": DateTime.now().toIso8601String(),
-      "responses": _selectedAnswers.map((index, value) {
-        return MapEntry(
-          _questions[index]['id'].toString(),
-          value,
-        );
-      }),
-      "short_answers": _textControllers.map((
-        index,
-        controller,
-      ) {
-        return MapEntry(
-          _questions[index]['id'].toString(),
-          controller.text.trim(),
-        );
-      }),
-    };
-
-    try {
-      // 2. POST Request (Ensure URL is correct)
-      final response = await http
-          .post(
-            Uri.parse(
-              'http://$teacherIp:8080/submit_results',
-            ),
-            headers: {
-              "Content-Type": "application/json",
-              "Accept": "application/json",
-            },
-            body: jsonEncode(studentPayload),
-          )
-          .timeout(const Duration(seconds: 15));
-
-      // 3. Response Validation
-      if (response.statusCode == 200) {
-        debugPrint("[TERMINAL]: Uplink confirmed by host.");
-        return true;
-      } else {
-        debugPrint(
-          "[ERROR]: Host rejected data. Code: ${response.statusCode}",
-        );
-        return false;
-      }
-    } catch (e) {
-      debugPrint("[CRITICAL]: Uplink protocol failed: $e");
-      return false;
-    } finally {
-      if (mounted) setState(() => _isSubmitting = false);
-    }
-  }
-
-  @override
-  void dispose() {
-    _timer.cancel();
-    WidgetsBinding.instance.removeObserver(this);
-    ScreenProtector.preventScreenshotOff();
-    SystemChrome.setEnabledSystemUIMode(
-      SystemUiMode.edgeToEdge,
-    );
-    for (var c in _textControllers.values) {
-      c.dispose();
-    }
-    super.dispose();
-  }
-
-  void _terminateExam(String msg) async {
-    if (_isExamOver) return;
-    setState(() => _isExamOver = true);
-    _timer.cancel();
-
-    _showSubmissionOverlay();
-
-    bool success = await _submitFinalPayload();
-
-    if (!mounted) return;
-    Navigator.of(
-      context,
-      rootNavigator: true,
-    ).pop(); // Close overlay
-
-    _showFinalStatusDialog(success, msg);
-  }
-
-  // --- UI: STATUS DIALOG ---
-  void _showFinalStatusDialog(bool success, String msg) {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (c) => AlertDialog(
-        backgroundColor: surfaceDark,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-          side: BorderSide(
-            color: success ? emeraldGreen : criticalRed,
-            width: 2,
-          ),
-        ),
-        title: Text(
-          success ? "UPLINK SUCCESSFUL" : "UPLINK FAILURE",
-          style: TextStyle(
-            color: success ? emeraldGreen : criticalRed,
-            fontWeight: FontWeight.w900,
-            letterSpacing: 1,
-          ),
-        ),
-        content: Text(
-          success
-              ? "Your responses have been encrypted and archived on the host node."
-              : "Connection to host lost. Please do not close the app and inform the teacher.",
-          style: const TextStyle(color: Colors.white70),
-        ),
-        actions: [
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: success
-                  ? emeraldGreen
-                  : criticalRed,
-              foregroundColor: bgDark,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            onPressed: () => Navigator.of(
-              context,
-            ).popUntil((r) => r.isFirst),
-            child: const Text(
-              "EXIT TERMINAL",
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showSubmissionOverlay() {
-    showGeneralDialog(
-      context: context,
-      barrierDismissible: false,
-      pageBuilder: (c, a1, a2) => PopScope(
-        canPop: false,
-        child: Material(
-          color: Colors.black.withOpacity(0.8),
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CircularProgressIndicator(
-                  color: emeraldGreen,
-                  strokeWidth: 6,
-                ),
-                const SizedBox(height: 30),
-                Text(
-                  "ENCRYPTING & SYNCING DATA...",
-                  style: TextStyle(
-                    color: emeraldGreen,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 2,
-                    fontSize: 13,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                const Text(
-                  "Uplink in progress. Do not disconnect.",
-                  style: TextStyle(
-                    color: Colors.white38,
-                    fontSize: 11,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
+  // --- CHEAT DETECTION ---
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.inactive ||
@@ -278,7 +87,7 @@ class _StudentExamScreenState
         setState(() => _warningCount++);
         if (_warningCount >= 3) {
           _terminateExam(
-            "SECURITY BREACH: Unauthorized background switch.",
+            "SECURITY BREACH: Multiple background switches detected.",
           );
         } else {
           _showWarningDialog();
@@ -287,24 +96,82 @@ class _StudentExamScreenState
     }
   }
 
-  // --- UI BUILDING ---
+  // --- UPLINK LOGIC (SEND TO TEACHER) ---
+  Future<bool> _submitFinalPayload() async {
+    String teacherIp = widget.quizData['server_ip'] ?? "";
+    if (teacherIp.isEmpty) return false;
+
+    setState(() => _isSubmitting = true);
+
+    // Prepare combined response map
+    Map<String, String> mcqResponses = {};
+    _selectedAnswers.forEach((index, val) {
+      mcqResponses[_questions[index]['id'].toString()] =
+          val;
+    });
+
+    Map<String, String> shortResponses = {};
+    _textControllers.forEach((index, controller) {
+      shortResponses[_questions[index]['id'].toString()] =
+          controller.text.trim();
+    });
+
+    Map<String, dynamic> studentPayload = {
+      "student_id": widget.studentId,
+      "student_name": widget.studentName,
+      "quiz_id": widget.quizData['quiz_id'],
+      "quiz_title":
+          widget.quizData['title'] ?? "Offline Quiz",
+      "subject": widget.quizData['subject'] ?? "General",
+      "submission_time": DateTime.now().toIso8601String(),
+      "responses": mcqResponses,
+      "short_answers": shortResponses,
+    };
+
+    try {
+      final response = await http
+          .post(
+            Uri.parse(
+              'http://$teacherIp:8080/submit_results',
+            ),
+            headers: {"Content-Type": "application/json"},
+            body: jsonEncode(studentPayload),
+          )
+          .timeout(const Duration(seconds: 15));
+
+      return response.statusCode == 200;
+    } catch (e) {
+      return false;
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
+
+  void _terminateExam(String msg) async {
+    if (_isExamOver) return;
+    setState(() => _isExamOver = true);
+    _timer.cancel();
+
+    _showSubmissionOverlay();
+    bool success = await _submitFinalPayload();
+
+    if (!mounted) return;
+    Navigator.of(
+      context,
+      rootNavigator: true,
+    ).pop(); // Close overlay
+    _showFinalStatusDialog(success, msg);
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (_questions.isEmpty)
-      return Scaffold(
-        backgroundColor: bgDark,
-        body: const Center(
-          child: Text(
-            "DATA NODE EMPTY",
-            style: TextStyle(color: Colors.white),
-          ),
-        ),
-      );
+    if (_questions.isEmpty) return _buildEmptyState();
 
     final q = _questions[_currentIndex];
-    bool isShort = q['optA'] == "" || q['optA'] == null;
+    // LOGIC: Check if it's MCQ, TF, or Short Answer
+    bool isShort = q['optA'] == null || q['optA'] == "";
     bool isTF =
-        (q['optC'] == "" || q['optC'] == null) && !isShort;
+        (q['optC'] == null || q['optC'] == "") && !isShort;
 
     return PopScope(
       canPop: false,
@@ -318,7 +185,7 @@ class _StudentExamScreenState
                   (_currentIndex + 1) / _questions.length,
               backgroundColor: Colors.white10,
               color: emeraldGreen,
-              minHeight: 6,
+              minHeight: 4,
             ),
             Expanded(
               child: SingleChildScrollView(
@@ -328,125 +195,76 @@ class _StudentExamScreenState
                       CrossAxisAlignment.start,
                   children: [
                     Text(
-                      "PROCEDURE ${_currentIndex + 1} OF ${_questions.length}",
+                      "PROCEDURE ${_currentIndex + 1}/${_questions.length}",
                       style: TextStyle(
                         color: emeraldGreen,
                         fontWeight: FontWeight.w900,
-                        fontSize: 11,
+                        fontSize: 10,
                         letterSpacing: 2,
                       ),
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      q['question_text'] ?? "Decrypting...",
+                      q['question_text'] ??
+                          "Decrypting Question...",
                       style: const TextStyle(
-                        fontSize: 22,
+                        fontSize: 20,
                         fontWeight: FontWeight.bold,
                         color: Colors.white,
                         height: 1.4,
                       ),
                     ),
-                    const SizedBox(height: 40),
+                    const SizedBox(height: 35),
+
                     if (isShort)
-                      _shortUI(_currentIndex)
+                      _buildShortAnswerUI(_currentIndex)
                     else if (isTF)
-                      _tfUI(q)
+                      _buildTFUI(q)
                     else
-                      _mcqUI(q),
+                      _buildMCQUI(q),
                   ],
                 ),
               ),
             ),
-            _navBar(),
+            _buildNavigationTray(),
           ],
         ),
       ),
     );
   }
 
-  PreferredSizeWidget _buildExamAppBar() {
-    bool lowTime = _secondsRemaining < 60;
-    return AppBar(
-      automaticallyImplyLeading: false,
-      backgroundColor: bgDark,
-      elevation: 0,
-      title: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 12,
-          vertical: 6,
-        ),
-        decoration: BoxDecoration(
-          color: lowTime
-              ? criticalRed.withOpacity(0.1)
-              : emeraldGreen.withOpacity(0.1),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: lowTime
-                ? criticalRed.withOpacity(0.3)
-                : emeraldGreen.withOpacity(0.3),
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.timer_outlined,
-              size: 16,
-              color: lowTime ? criticalRed : emeraldGreen,
+  // --- DYNAMIC UI BUILDERS ---
+
+  Widget _buildMCQUI(dynamic q) {
+    return Column(
+      children: ['A', 'B', 'C', 'D']
+          .map(
+            (label) => _buildOptionTile(
+              label,
+              q['opt$label'] ?? "",
             ),
-            const SizedBox(width: 8),
-            Text(
-              _formatTime(_secondsRemaining),
-              style: TextStyle(
-                color: lowTime ? criticalRed : emeraldGreen,
-                fontSize: 16,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 1,
-              ),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        Center(
-          child: Padding(
-            padding: const EdgeInsets.only(right: 20),
-            child: Text(
-              "ERRORS: $_warningCount/2",
-              style: TextStyle(
-                color: _warningCount > 0
-                    ? criticalRed
-                    : Colors.white60,
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-        ),
+          )
+          .toList(),
+    );
+  }
+
+  Widget _buildTFUI(dynamic q) {
+    return Column(
+      children: [
+        _buildOptionTile('A', 'TRUE'),
+        _buildOptionTile('B', 'FALSE'),
       ],
     );
   }
 
-  Widget _mcqUI(dynamic q) => Column(
-    children: [
-      'A',
-      'B',
-      'C',
-      'D',
-    ].map((l) => _opt(l, q['opt$l'] ?? "")).toList(),
-  );
-  Widget _tfUI(dynamic q) => Column(
-    children: [_opt('A', 'TRUE'), _opt('B', 'FALSE')],
-  );
-
-  Widget _shortUI(int i) {
+  Widget _buildShortAnswerUI(int index) {
     _textControllers.putIfAbsent(
-      i,
+      index,
       () => TextEditingController(),
     );
     return TextField(
-      controller: _textControllers[i],
-      maxLines: 6,
+      controller: _textControllers[index],
+      maxLines: 8,
       style: const TextStyle(color: Colors.white),
       decoration: InputDecoration(
         filled: true,
@@ -467,43 +285,33 @@ class _StudentExamScreenState
     );
   }
 
-  Widget _opt(String l, String t) {
-    if (t.isEmpty) return const SizedBox();
-    bool sel = _selectedAnswers[_currentIndex] == l;
+  Widget _buildOptionTile(String label, String text) {
+    if (text.isEmpty) return const SizedBox();
+    bool isSelected =
+        _selectedAnswers[_currentIndex] == label;
     return GestureDetector(
-      onTap: _isExamOver
-          ? null
-          : () => setState(
-              () => _selectedAnswers[_currentIndex] = l,
-            ),
+      onTap: () => setState(
+        () => _selectedAnswers[_currentIndex] = label,
+      ),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         margin: const EdgeInsets.only(bottom: 16),
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: sel ? emeraldGreen : surfaceDark,
+          color: isSelected ? emeraldGreen : surfaceDark,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: sel
+            color: isSelected
                 ? emeraldGreen
                 : Colors.white.withOpacity(0.05),
           ),
-          boxShadow: sel
-              ? [
-                  BoxShadow(
-                    color: emeraldGreen.withOpacity(0.3),
-                    blurRadius: 15,
-                    offset: const Offset(0, 4),
-                  ),
-                ]
-              : null,
         ),
         child: Row(
           children: [
             Text(
-              l,
+              label,
               style: TextStyle(
-                color: sel ? bgDark : emeraldGreen,
+                color: isSelected ? bgDark : emeraldGreen,
                 fontWeight: FontWeight.w900,
                 fontSize: 18,
               ),
@@ -511,12 +319,9 @@ class _StudentExamScreenState
             const SizedBox(width: 20),
             Expanded(
               child: Text(
-                t,
+                text,
                 style: TextStyle(
-                  color: sel ? bgDark : Colors.white,
-                  fontWeight: sel
-                      ? FontWeight.bold
-                      : FontWeight.normal,
+                  color: isSelected ? bgDark : Colors.white,
                   fontSize: 16,
                 ),
               ),
@@ -527,66 +332,149 @@ class _StudentExamScreenState
     );
   }
 
-  Widget _navBar() => Container(
-    padding: const EdgeInsets.fromLTRB(24, 10, 24, 40),
-    decoration: BoxDecoration(
+  Widget _buildNavigationTray() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(24, 15, 24, 40),
       color: bgDark,
-      border: Border(
-        top: BorderSide(
-          color: Colors.white.withOpacity(0.05),
-        ),
-      ),
-    ),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        if (_currentIndex > 0)
-          IconButton.filledTonal(
-            onPressed: () =>
-                setState(() => _currentIndex--),
-            icon: const Icon(
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          if (_currentIndex > 0)
+            _circleNavBtn(
               Icons.arrow_back_ios_new_rounded,
-            ),
-            style: IconButton.styleFrom(
-              backgroundColor: surfaceDark,
-              foregroundColor: emeraldGreen,
-            ),
-          )
-        else
-          const SizedBox(width: 48),
+              () => setState(() => _currentIndex--),
+            )
+          else
+            const SizedBox(width: 50),
 
-        SizedBox(
-          height: 55,
-          width: 160,
-          child: ElevatedButton(
-            onPressed: () =>
-                _currentIndex < _questions.length - 1
-                ? setState(() => _currentIndex++)
-                : _showSubmit(),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: emeraldGreen,
-              foregroundColor: bgDark,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
+          SizedBox(
+            width: 160,
+            height: 55,
+            child: ElevatedButton(
+              onPressed: () =>
+                  _currentIndex < _questions.length - 1
+                  ? setState(() => _currentIndex++)
+                  : _showFinalizeDialog(),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: emeraldGreen,
+                foregroundColor: bgDark,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
               ),
-            ),
-            child: Text(
-              _currentIndex == _questions.length - 1
-                  ? "FINALIZE"
-                  : "NEXT",
-              style: const TextStyle(
-                fontWeight: FontWeight.w900,
-                letterSpacing: 1,
+              child: Text(
+                _currentIndex == _questions.length - 1
+                    ? "FINALIZE"
+                    : "NEXT",
+                style: const TextStyle(
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1,
+                ),
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  // --- HELPER WIDGETS ---
+
+  Widget _circleNavBtn(IconData icon, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: 50,
+        width: 50,
+        decoration: BoxDecoration(
+          color: surfaceDark,
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white10),
         ),
-      ],
-    ),
-  );
+        child: Icon(icon, color: emeraldGreen, size: 18),
+      ),
+    );
+  }
+
+  PreferredSizeWidget _buildExamAppBar() {
+    bool isLow = _secondsRemaining < 60;
+    return AppBar(
+      automaticallyImplyLeading: false,
+      backgroundColor: bgDark,
+      elevation: 0,
+      title: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 6,
+            ),
+            decoration: BoxDecoration(
+              color: isLow
+                  ? criticalRed.withOpacity(0.1)
+                  : emeraldGreen.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: isLow
+                    ? criticalRed.withOpacity(0.3)
+                    : emeraldGreen.withOpacity(0.3),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.timer_outlined,
+                  size: 14,
+                  color: isLow ? criticalRed : emeraldGreen,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  _formatTime(_secondsRemaining),
+                  style: TextStyle(
+                    color: isLow
+                        ? criticalRed
+                        : emeraldGreen,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Spacer(),
+          Text(
+            "ERRORS: $_warningCount/2",
+            style: TextStyle(
+              color: _warningCount > 0
+                  ? criticalRed
+                  : Colors.white24,
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   String _formatTime(int s) =>
       "${(s ~/ 60).toString().padLeft(2, '0')}:${(s % 60).toString().padLeft(2, '0')}";
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    ScreenProtector.preventScreenshotOff();
+    SystemChrome.setEnabledSystemUIMode(
+      SystemUiMode.edgeToEdge,
+    );
+    for (var c in _textControllers.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  // --- DIALOGS ---
 
   void _showWarningDialog() => showDialog(
     context: context,
@@ -600,56 +488,107 @@ class _StudentExamScreenState
         ),
       ),
       content: Text(
-        "Tab switch detected. System stability compromised. Warning: $_warningCount/2",
-        style: const TextStyle(color: Colors.white70),
+        "Protocol violation: Background switch detected. Remaining warnings: ${2 - _warningCount}",
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(c),
-          child: const Text(
-            "RESUME MODULE",
-            style: TextStyle(color: Colors.blueAccent),
-          ),
+          child: const Text("RESUME"),
         ),
       ],
     ),
   );
 
-  void _showSubmit() => showDialog(
+  void _showFinalizeDialog() => showDialog(
     context: context,
     builder: (c) => AlertDialog(
       backgroundColor: surfaceDark,
-      title: const Text(
-        "FINALIZE DATA?",
-        style: TextStyle(
-          color: Colors.white,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
+      title: const Text("FINALIZE DATA?"),
       content: const Text(
-        "All responses will be encrypted and sent to the host.",
-        style: TextStyle(color: Colors.white60),
+        "Uplink responses to host node. This action is permanent.",
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(c),
-          child: const Text(
-            "REVISE",
-            style: TextStyle(color: Colors.white38),
-          ),
+          child: const Text("REVISE"),
         ),
         ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: emeraldGreen,
-            foregroundColor: bgDark,
-          ),
           onPressed: () {
             Navigator.pop(c);
-            _terminateExam("Manual Submission Successful.");
+            _terminateExam("Manual Submission.");
           },
           child: const Text("CONFIRM"),
         ),
       ],
+    ),
+  );
+
+  void _showSubmissionOverlay() {
+    showGeneralDialog(
+      context: context,
+      barrierDismissible: false,
+      pageBuilder: (c, a1, a2) => Material(
+        color: Colors.black.withOpacity(0.8),
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircularProgressIndicator(
+                color: emeraldGreen,
+                strokeWidth: 6,
+              ),
+              const SizedBox(height: 30),
+              Text(
+                "ENCRYPTING & SYNCING...",
+                style: TextStyle(
+                  color: emeraldGreen,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 2,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showFinalStatusDialog(bool success, String msg) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (c) => AlertDialog(
+        backgroundColor: surfaceDark,
+        title: Text(
+          success ? "UPLINK SUCCESSFUL" : "UPLINK FAILURE",
+          style: TextStyle(
+            color: success ? emeraldGreen : criticalRed,
+          ),
+        ),
+        content: Text(
+          success
+              ? "Data archived on host node."
+              : "Link lost. Notify the teacher immediately.",
+        ),
+        actions: [
+          ElevatedButton(
+            onPressed: () => Navigator.of(
+              context,
+            ).popUntil((r) => r.isFirst),
+            child: const Text("EXIT TERMINAL"),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyState() => Scaffold(
+    backgroundColor: bgDark,
+    body: const Center(
+      child: Text(
+        "DATA NODE EMPTY",
+        style: TextStyle(color: Colors.white24),
+      ),
     ),
   );
 }

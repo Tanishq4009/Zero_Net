@@ -42,18 +42,13 @@ class _ManualGradingScreenState
 
   Future<void> _prepareData() async {
     try {
-      // 1. Decode Full JSON Payload from Student
       _parsedPayload = jsonDecode(
         widget.resultData['responses_json'] ?? '{}',
       );
-
-      // 2. Fetch Questions to display actual text
       final allQs = await QuizDatabase.instance
           .getQuestionsForQuiz(
             widget.resultData['quiz_id'],
           );
-
-      // 3. Filter Short/Subjective questions
       _shortQuestions = allQs
           .where((q) => q['correct'] == 'TEXT')
           .toList();
@@ -64,18 +59,28 @@ class _ManualGradingScreenState
     }
   }
 
-  // --- LOGIC: COMMIT TO LOCAL DB & PUBLISH TO FIREBASE ---
+  // --- 🔥 LOGIC: VALIDATE, COMMIT & PUBLISH 🔥 ---
   Future<void> _commitAndPublish() async {
-    setState(() => _isPublishing = true);
-
     int mcqScore = widget.resultData['mcq_score'] ?? 0;
+    int maxAllowed = widget.resultData['max_marks'] ?? 100;
     int manualScore =
         int.tryParse(_shortScoreController.text.trim()) ??
         0;
     int total = mcqScore + manualScore;
 
+    // 🛑 VALIDATION: Marks limit check
+    if (total > maxAllowed) {
+      _showSnackBar(
+        "❌ OVERFLOW: Total marks ($total) cannot exceed Max Marks ($maxAllowed)",
+        isError: true,
+      );
+      return;
+    }
+
+    setState(() => _isPublishing = true);
+
     try {
-      // 1. UPDATE LOCAL SQLITE
+      // 1. UPDATE LOCAL SQLITE (Mark as Graded)
       await ResultDatabase.instance
           .updateResult(widget.resultData['id'], {
             'short_score': manualScore,
@@ -84,8 +89,7 @@ class _ManualGradingScreenState
             'is_published': 1,
           });
 
-      // 2. UPLOAD TO FIREBASE FIRESTORE
-      // Unique Doc ID: QuizID_StudentID
+      // 2. UPLOAD TO FIREBASE (Student will pull from here)
       String docId =
           "${widget.resultData['quiz_id']}_${widget.resultData['student_id']}";
 
@@ -94,14 +98,16 @@ class _ManualGradingScreenState
           .doc(docId)
           .set({
             'quiz_id': widget.resultData['quiz_id'],
-            'quiz_title': widget.resultData['quiz_title'],
+            'quiz_title':
+                widget.resultData['quiz_title'] ??
+                "Quiz Module",
             'subject':
                 widget.resultData['subject'] ?? 'General',
             'student_id': widget.resultData['student_id'],
             'student_name':
                 widget.resultData['student_name'],
             'total_marks': total,
-            'max_marks': widget.resultData['max_marks'],
+            'max_marks': maxAllowed,
             'submission_time':
                 widget.resultData['submission_time'],
             'published_at': FieldValue.serverTimestamp(),
@@ -109,18 +115,16 @@ class _ManualGradingScreenState
           .timeout(const Duration(seconds: 15));
 
       _showSnackBar(
-        "✅ CLOUD UPLINK SUCCESSFUL!",
-        isError: false,
+        "✅ CLOUD UPLINK SUCCESSFUL: Results Published.",
       );
-      if (mounted) Navigator.pop(context);
-    } on FirebaseException catch (e) {
-      _showSnackBar(
-        "❌ FIREBASE ERROR: ${e.message}",
-        isError: true,
-      );
+      if (mounted)
+        Navigator.pop(
+          context,
+          true,
+        ); // Return true to refresh list
     } catch (e) {
       _showSnackBar(
-        "⚠️ CONNECTION ERROR: Check Internet & Hotspot status.",
+        "⚠️ CONNECTION ERROR: Check Uplink status.",
         isError: true,
       );
     } finally {
@@ -163,31 +167,37 @@ class _ManualGradingScreenState
                         _buildSummaryCard(),
                         const SizedBox(height: 30),
                         _buildSectionLabel(
-                          "SUBJECTIVE RESPONSES",
+                          "STUDENT RESPONSES (SUBJECTIVE)",
                         ),
                         const SizedBox(height: 15),
-
                         if (_shortQuestions.isEmpty)
                           const Text(
-                            "No subjective answers found in this module.",
+                            "No subjective answers to grade.",
                             style: TextStyle(
                               color: Colors.white24,
+                              fontSize: 12,
                             ),
                           ),
-
                         ..._shortQuestions
                             .map(
                               (q) => _buildQuestionBlock(q),
                             )
                             .toList(),
-
                         const SizedBox(height: 30),
                         _buildSectionLabel(
-                          "MANUAL MARKING UNIT",
+                          "MANUAL GRADING UNIT",
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 12),
                         _buildScoreInput(),
-                        const SizedBox(height: 40),
+                        const SizedBox(height: 10),
+                        Text(
+                          "Note: Auto-calculated MCQ marks (${widget.resultData['mcq_score']}) will be added to this score.",
+                          style: const TextStyle(
+                            color: Colors.white24,
+                            fontSize: 10,
+                            fontStyle: FontStyle.italic,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -214,7 +224,10 @@ class _ManualGradingScreenState
         children: [
           CircleAvatar(
             backgroundColor: emeraldGreen.withOpacity(0.1),
-            child: Icon(Icons.person, color: emeraldGreen),
+            child: Icon(
+              Icons.assignment_ind_rounded,
+              color: emeraldGreen,
+            ),
           ),
           const SizedBox(width: 15),
           Expanded(
@@ -230,15 +243,34 @@ class _ManualGradingScreenState
                   ),
                 ),
                 Text(
-                  "Auto Marks: ${widget.resultData['mcq_score']}",
-                  style: TextStyle(
-                    color: emeraldGreen,
+                  "Quiz: ${widget.resultData['quiz_title']}",
+                  style: const TextStyle(
+                    color: Colors.white38,
                     fontSize: 12,
-                    fontWeight: FontWeight.bold,
                   ),
                 ),
               ],
             ),
+          ),
+          Column(
+            children: [
+              Text(
+                "${widget.resultData['mcq_score']}",
+                style: TextStyle(
+                  color: emeraldGreen,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 20,
+                ),
+              ),
+              const Text(
+                "MCQ",
+                style: TextStyle(
+                  color: Colors.white24,
+                  fontSize: 9,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -250,18 +282,14 @@ class _ManualGradingScreenState
     Map<String, dynamic> shortAnswers =
         _parsedPayload['short_answers'] ?? {};
     String studentAns =
-        shortAnswers[qId] ?? "NO RESPONSE DETECTED";
-
-    bool isMissing =
-        studentAns == "NO RESPONSE DETECTED" ||
-        studentAns.trim().isEmpty;
+        shortAnswers[qId] ?? "--- NO RESPONSE ---";
 
     return Container(
       margin: const EdgeInsets.only(bottom: 20),
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: surfaceDark,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: Colors.white.withOpacity(0.05),
         ),
@@ -277,27 +305,21 @@ class _ManualGradingScreenState
               fontSize: 14,
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 15),
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(15),
+            padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: bgDark.withOpacity(0.5),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: isMissing
-                    ? criticalRed.withOpacity(0.2)
-                    : emeraldGreen.withOpacity(0.2),
+                color: emeraldGreen.withOpacity(0.1),
               ),
             ),
-            child: Text(
-              isMissing
-                  ? "NO RESPONSE DETECTED"
-                  : studentAns,
+            child: SelectableText(
+              studentAns,
               style: TextStyle(
-                color: isMissing
-                    ? criticalRed.withOpacity(0.7)
-                    : emeraldGreen.withOpacity(0.9),
+                color: emeraldGreen.withOpacity(0.9),
                 fontSize: 14,
                 height: 1.5,
               ),
@@ -315,19 +337,22 @@ class _ManualGradingScreenState
       style: const TextStyle(
         color: Colors.white,
         fontWeight: FontWeight.bold,
-        fontSize: 20,
+        fontSize: 24,
       ),
       decoration: InputDecoration(
         filled: true,
         fillColor: surfaceDark,
-        labelText: "Final Subjective Marks",
+        hintText: "Enter marks...",
+        hintStyle: const TextStyle(color: Colors.white10),
+        labelText:
+            "Short Answer Marks (Out of ${widget.resultData['max_marks'] - widget.resultData['mcq_score']})",
         labelStyle: const TextStyle(
           color: Colors.white38,
-          fontSize: 14,
+          fontSize: 12,
         ),
-        prefixIcon: Icon(
-          Icons.edit_note_rounded,
-          color: emeraldGreen,
+        prefixIcon: const Icon(
+          Icons.plus_one_rounded,
+          color: Colors.orangeAccent,
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
@@ -344,19 +369,16 @@ class _ManualGradingScreenState
   Widget _buildBottomAction() {
     return Container(
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 30),
-      color: Colors.transparent,
       child: ElevatedButton(
         onPressed: _isPublishing ? null : _commitAndPublish,
         style: ElevatedButton.styleFrom(
           backgroundColor: emeraldGreen,
           foregroundColor: bgDark,
-          disabledBackgroundColor: surfaceDark,
           minimumSize: const Size(double.infinity, 64),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
           ),
           elevation: 8,
-          shadowColor: emeraldGreen.withOpacity(0.4),
         ),
         child: _isPublishing
             ? const SizedBox(
@@ -368,7 +390,7 @@ class _ManualGradingScreenState
                 ),
               )
             : const Text(
-                "COMMIT & PUBLISH TO CLOUD",
+                "FINALIZE & PUBLISH",
                 style: TextStyle(
                   fontWeight: FontWeight.w900,
                   letterSpacing: 1,
@@ -388,21 +410,23 @@ class _ManualGradingScreenState
     ),
   );
 
-  void _showSnackBar(
-    String m, {
-    bool isError = false,
-  }) => ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-      content: Text(
-        m,
-        style: const TextStyle(fontWeight: FontWeight.bold),
+  void _showSnackBar(String m, {bool isError = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          m,
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        backgroundColor: isError
+            ? criticalRed
+            : surfaceDark,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+        ),
       ),
-      backgroundColor: isError ? criticalRed : surfaceDark,
-      behavior: SnackBarBehavior.floating,
-      margin: const EdgeInsets.all(15),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-      ),
-    ),
-  );
+    );
+  }
 }

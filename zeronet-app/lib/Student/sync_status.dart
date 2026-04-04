@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:cloud_firestore/cloud_firestore.dart'; // Firebase package
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:zero_net_final/Student/lesson_library.dart';
+import 'package:zero_net_final/Student/my_progress.dart';
+import 'package:zero_net_final/Student/quiz_screen.dart'; // Isme JoinQuizScreen hai
+import 'package:zero_net_final/Student/student_dashboard.dart';
 import 'package:zero_net_final/result_database.dart';
 
 class SyncStatusScreen extends StatefulWidget {
@@ -22,7 +26,6 @@ class _SyncStatusScreenState
 
   bool _isSyncing = false;
 
-  // --- UI HELPER: NOTIFICATION ---
   void _notify(String msg, {bool error = false}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -35,6 +38,10 @@ class _SyncStatusScreenState
         ),
         backgroundColor: error ? criticalRed : emeraldGreen,
         behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.all(15),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+        ),
       ),
     );
   }
@@ -56,7 +63,6 @@ class _SyncStatusScreenState
     }
 
     try {
-      // 1. Fetch only this student's published results from Firebase
       QuerySnapshot snapshot = await FirebaseFirestore
           .instance
           .collection('published_results')
@@ -70,12 +76,10 @@ class _SyncStatusScreenState
         );
       } else {
         int addedCount = 0;
-
         for (var doc in snapshot.docs) {
           Map<String, dynamic> cloudData =
               doc.data() as Map<String, dynamic>;
 
-          // 2. Save/Update in Local SQLite Database
           await ResultDatabase.instance.insertResult({
             'quiz_id': cloudData['quiz_id'],
             'quiz_title':
@@ -83,27 +87,24 @@ class _SyncStatusScreenState
             'subject': cloudData['subject'] ?? "General",
             'student_id': cloudData['student_id'],
             'student_name': cloudData['student_name'],
-            'mcq_score':
-                cloudData['total_marks'], // Cloud has final calculated marks
+            'mcq_score': cloudData['total_marks'],
             'short_score': 0,
             'total_marks': cloudData['total_marks'],
             'max_marks': cloudData['max_marks'],
             'status': 'Graded',
-            'is_published':
-                1, // Marked as published because it came from cloud
+            'is_published': 1,
             'submission_time': cloudData['submission_time'],
           });
           addedCount++;
         }
-
         _notify(
           "SYSTEM SYNC COMPLETE: $addedCount cloud records archived locally.",
         );
-        setState(() {}); // Refresh UI to show new data
+        setState(() {});
       }
     } catch (e) {
       _notify(
-        "CLOUD SYNC ERROR: Ensure you have an active Internet Connection.",
+        "CLOUD SYNC ERROR: Check your uplink/connection.",
         error: true,
       );
     } finally {
@@ -111,7 +112,6 @@ class _SyncStatusScreenState
     }
   }
 
-  // Fetch local data to display current status
   Future<List<Map<String, dynamic>>>
   _getLocalResults() async {
     final prefs = await SharedPreferences.getInstance();
@@ -131,34 +131,14 @@ class _SyncStatusScreenState
       appBar: AppBar(
         backgroundColor: bgDark,
         elevation: 0,
-        scrolledUnderElevation: 0,
         leadingWidth: 70,
-        leading: Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: Container(
-            decoration: BoxDecoration(
-              color: surfaceDark,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: emeraldGreen.withOpacity(0.2),
-              ),
-            ),
-            child: IconButton(
-              icon: Icon(
-                Icons.arrow_back_ios_new_rounded,
-                color: emeraldGreen,
-                size: 18,
-              ),
-              onPressed: () => Navigator.pop(context),
-            ),
-          ),
-        ),
+        leading: _buildBackBtn(context),
         title: const Text(
           "Cloud Sync Protocol",
           style: TextStyle(
             color: Colors.white,
             fontWeight: FontWeight.bold,
-            fontSize: 20,
+            fontSize: 18,
           ),
         ),
       ),
@@ -214,6 +194,10 @@ class _SyncStatusScreenState
                           pendingOrange,
                           surfaceDark: surfaceDark,
                           isPending: true,
+                          onTap: () => _notify(
+                            "Evaluation in progress by teacher node.",
+                            error: false,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 30),
@@ -231,6 +215,13 @@ class _SyncStatusScreenState
                           emeraldGreen,
                           surfaceDark: surfaceDark,
                           isPending: false,
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (c) =>
+                                  const MyProgressScreen(),
+                            ),
+                          ),
                         ),
                       ),
                     ],
@@ -239,7 +230,7 @@ class _SyncStatusScreenState
                       const Padding(
                         padding: EdgeInsets.only(top: 40.0),
                         child: Text(
-                          "No records found in local node.\nTurn on Internet & click Sync below to pull from Cloud.",
+                          "No records found in local node.\nEstablish uplink and sync to pull data.",
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: Colors.white24,
@@ -252,62 +243,223 @@ class _SyncStatusScreenState
               },
             ),
           ),
+          _buildSyncActionArea(),
+        ],
+      ),
+      bottomNavigationBar: _buildBottomNav(context),
+    );
+  }
 
-          // 🔥 THE MAGIC 1-CLICK CLOUD SYNC BUTTON 🔥
-          Container(
-            padding: const EdgeInsets.fromLTRB(
-              24,
-              20,
-              24,
-              40,
+  // --- UI WIDGETS ---
+
+  Widget _buildBackBtn(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(8.0),
+      child: GestureDetector(
+        onTap: () => Navigator.pop(context),
+        child: Container(
+          decoration: BoxDecoration(
+            color: surfaceDark,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: emeraldGreen.withOpacity(0.2),
             ),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [bgDark.withOpacity(0.0), bgDark],
+          ),
+          child: Icon(
+            Icons.arrow_back_ios_new_rounded,
+            color: emeraldGreen,
+            size: 18,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSyncActionArea() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
+      child: ElevatedButton.icon(
+        onPressed: _isSyncing
+            ? null
+            : _runAutomaticCloudSync,
+        icon: _isSyncing
+            ? SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  color: bgDark,
+                  strokeWidth: 2,
+                ),
+              )
+            : const Icon(
+                Icons.cloud_download_rounded,
+                size: 22,
               ),
-            ),
-            child: ElevatedButton.icon(
-              onPressed: _isSyncing
-                  ? null
-                  : _runAutomaticCloudSync,
-              icon: _isSyncing
-                  ? SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        color: bgDark,
-                        strokeWidth: 2,
-                      ),
-                    )
-                  : const Icon(
-                      Icons.cloud_download_rounded,
-                      size: 22,
+        label: Text(
+          _isSyncing ? "FETCHING..." : "SYNC FROM CLOUD",
+        ),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: emeraldGreen,
+          foregroundColor: bgDark,
+          minimumSize: const Size(double.infinity, 64),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSyncCard(
+    String title,
+    String sub,
+    IconData icon,
+    Color color, {
+    required Color surfaceDark,
+    required bool isPending,
+    VoidCallback? onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 16),
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: surfaceDark,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isPending
+                ? color.withOpacity(0.2)
+                : Colors.white.withOpacity(0.05),
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, color: color, size: 24),
+            const SizedBox(width: 18),
+            Expanded(
+              child: Column(
+                crossAxisAlignment:
+                    CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
                     ),
-              label: Text(
-                _isSyncing
-                    ? "FETCHING FROM CLOUD..."
-                    : "SYNC FROM CLOUD",
-                style: const TextStyle(
-                  fontWeight: FontWeight.w900,
-                  fontSize: 16,
-                  letterSpacing: 1,
-                ),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: emeraldGreen,
-                foregroundColor: bgDark,
-                minimumSize: const Size(
-                  double.infinity,
-                  64,
-                ),
-                elevation: 8,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
-                ),
+                  ),
+                  Text(
+                    sub,
+                    style: const TextStyle(
+                      color: Colors.white30,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
               ),
             ),
+            if (!isPending)
+              const Icon(
+                Icons.arrow_forward_ios_rounded,
+                color: Colors.white10,
+                size: 14,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBottomNav(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        border: Border(
+          top: BorderSide(
+            color: Colors.white.withOpacity(0.05),
+            width: 1,
+          ),
+        ),
+      ),
+      child: BottomNavigationBar(
+        currentIndex: 0, // Terminal is usually the home
+        onTap: (index) {
+          if (index == 0)
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (c) => const StudentDashboard(),
+              ),
+            );
+          if (index == 1)
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (c) => const LessonLibrary(),
+              ),
+            );
+          if (index == 2)
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (c) => const JoinQuizScreen(),
+              ),
+            );
+          if (index == 3)
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (c) => const MyProgressScreen(),
+              ),
+            );
+          if (index == 4)
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (c) => const MyProgressScreen(),
+              ),
+            );
+        },
+        type: BottomNavigationBarType.fixed,
+        backgroundColor: bgDark,
+        selectedItemColor: Colors
+            .white24, // Keep it dim as we are on a sub-page
+        unselectedItemColor: Colors.white24,
+        showSelectedLabels: true,
+        showUnselectedLabels: true,
+        selectedFontSize: 10,
+        unselectedFontSize: 10,
+        items: [
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.grid_view_rounded),
+            label: 'Terminal',
+          ),
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.book_rounded),
+            label: 'Library',
+          ),
+          BottomNavigationBarItem(
+            icon: Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: emeraldGreen,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.bolt_rounded,
+                color: bgDark,
+                size: 20,
+              ),
+            ),
+            label: '',
+          ),
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.analytics_rounded),
+            label: 'Stats',
+          ),
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.account_circle_rounded),
+            label: 'Profile',
           ),
         ],
       ),
@@ -321,50 +473,34 @@ class _SyncStatusScreenState
         color: surface,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: color.withOpacity(0.2)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.2),
-            blurRadius: 15,
-            offset: const Offset(0, 8),
-          ),
-        ],
       ),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: color.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Icon(
-              Icons.cloud_sync_rounded,
-              color: color,
-              size: 28,
-            ),
+          Icon(
+            Icons.cloud_sync_rounded,
+            color: color,
+            size: 28,
           ),
           const SizedBox(width: 18),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  "Cloud Connection",
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 18,
-                    color: Colors.white,
-                  ),
+          const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                "Cloud Connection",
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 18,
+                  color: Colors.white,
                 ),
-                Text(
-                  "ZeroNet Hybrid Active",
-                  style: TextStyle(
-                    color: Colors.white.withOpacity(0.38),
-                    fontSize: 13,
-                  ),
+              ),
+              Text(
+                "ZeroNet Hybrid Protocol",
+                style: TextStyle(
+                  color: Colors.white38,
+                  fontSize: 13,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ],
       ),
@@ -383,74 +519,4 @@ class _SyncStatusScreenState
       ),
     ),
   );
-
-  Widget _buildSyncCard(
-    String title,
-    String sub,
-    IconData icon,
-    Color color, {
-    required Color surfaceDark,
-    required bool isPending,
-  }) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: surfaceDark,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isPending
-              ? color.withOpacity(0.2)
-              : Colors.white.withOpacity(0.05),
-        ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(
-              color: color,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: color.withOpacity(0.4),
-                  blurRadius: 6,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 18),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15,
-                    color: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  sub,
-                  style: TextStyle(
-                    color: Colors.white30,
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Icon(
-            icon,
-            color: color.withOpacity(0.8),
-            size: 20,
-          ),
-        ],
-      ),
-    );
-  }
 }
