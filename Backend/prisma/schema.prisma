@@ -25,7 +25,7 @@ model Class {
   subject       String
   status        String         @default("Active")
   teacherId     String?
-  teacher       User?           @relation("TeacherClasses", fields: [teacherId], references: [id])
+  teacher       User?          @relation("TeacherClasses", fields: [teacherId], references: [id])
   students      StudentClass[]
   lessons       Lesson[]
   notifications Notification[]
@@ -70,8 +70,8 @@ model Lesson {
   classId String?
   class   Class?  @relation(fields: [classId], references: [id], onDelete: Cascade)
 
-  quizzes      QuizQuestion[]
-  submsissions Submission[]
+  quizzes     QuizQuestion[]
+  submissions Submission[]
 
   createdAt DateTime @default(now())
 }
@@ -92,16 +92,19 @@ model QuizQuestion {
 }
 
 model Submission {
-  id        String @id @default(uuid())
-  studentId String
-  student   User   @relation("StudentSubmissions", fields: [studentId], references: [id], onDelete: Cascade)
-
-  lessonId String
-  lesson   Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
-  status   String    @default("Pending")
-  score       Int?
-  answers     String?  @default("")
-  completedAt DateTime @default(now())
+  id            String   @id @default(uuid())
+  studentId     String
+  lessonId      String
+  score         Int?
+  status        String   @default("Pending")
+  answers       String?  @default("")
+  completedAt   DateTime @default(now())
+  mcqScore      Int?     @default(0)
+  shortScore    Int?     @default(0)
+  isPublished   Boolean  @default(false)
+  responsesJson String?
+  student       User     @relation("StudentSubmissions", fields: [studentId], references: [id])
+  lesson        Lesson   @relation(fields: [lessonId], references: [id])
 
   @@unique([lessonId, studentId])
 }
