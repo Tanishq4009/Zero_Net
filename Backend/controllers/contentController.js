@@ -342,3 +342,49 @@ export const updateLesson = async (req, res) => {
         res.status(500).json({ success: false, error: "Failed to update lesson text." });
     }
 };
+
+// POST /api/content/sync-results
+export const syncOfflineResults = async (req, res) => {
+    try {
+        const { results } = req.body; // Flutter app 'results' key mein array bhejegi
+
+        if (!results || !Array.isArray(results)) {
+            return res.status(400).json({ success: false, error: "Invalid payload format" });
+        }
+
+        for (const row of results) {
+            await prisma.submission.upsert({
+                where: {
+                    lessonId_studentId: {
+                        lessonId: row.quiz_id.toString(),
+                        studentId: row.student_id 
+                    }
+                },
+                update: {
+                    mcqScore: row.mcq_score,
+                    shortScore: row.short_score,
+                    score: row.total_marks,
+                    status: row.status,
+                    isPublished: row.is_published === 1,
+                    responsesJson: row.responses_json,
+                },
+                create: {
+                    lessonId: row.quiz_id.toString(),
+                    studentId: row.student_id,
+                    mcqScore: row.mcq_score,
+                    shortScore: row.short_score,
+                    score: row.total_marks,
+                    status: row.status,
+                    isPublished: row.is_published === 1,
+                    responsesJson: row.responses_json,
+                    completedAt: new Date(row.submission_time)
+                }
+            });
+        }
+
+        res.status(200).json({ success: true, message: "Sync successful!" });
+    } catch (error) {
+        console.error("Sync Error:", error);
+        res.status(500).json({ success: false, error: "Cloud sync failed" });
+    }
+};

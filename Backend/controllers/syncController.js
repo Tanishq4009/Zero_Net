@@ -3,11 +3,10 @@ import prisma from "../db.js";
 // POST /api/sync/push - Called when the mobile app uploads offline data
 export const pushOfflineData = async (req, res) => {
     try {
-        const { userId, role, lastSync, payload } = req.body;
+        const { userId, role, payload } = req.body;
         // payload contains: { lessons: [], submissions: [] }
         console.log(`Starting sync push for ${role} ${userId} at ${new Date().toISOString()}`);
 
-        // 1. Sync Lessons (Created offline by Teacher)
         if(payload.lessons && payload.lessons.length > 0) {
             const lessonPromises = payload.lessons.map(lesson => {
                 prisma.lesson.upsert({

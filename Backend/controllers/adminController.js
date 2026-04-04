@@ -382,28 +382,22 @@ export const updateTeacher = async (req, res) => {
   try {
     const { id } = req.params;
     const { name, email, assignToClasses } = req.body;
-
-    // 1. Update basic info
     await prisma.user.update({
       where: { id },
       data: { name, email },
     });
 
-    // 2. Re-assign classes
     if (Array.isArray(assignToClasses)) {
-      // THE FIX: Clean the array to remove any accidental 'null' values from the frontend
       const validClassIds = assignToClasses.filter(
         (classId) =>
           classId !== null && classId !== undefined && classId !== "",
       );
 
-      // Unassign all classes currently taught by this teacher
       await prisma.class.updateMany({
         where: { teacherId: id },
         data: { teacherId: null },
       });
 
-      // If they checked any boxes (and they are valid IDs), assign those new classes
       if (validClassIds.length > 0) {
         await prisma.class.updateMany({
           where: { id: { in: validClassIds } },
