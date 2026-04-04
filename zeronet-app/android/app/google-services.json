@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "922226754686",
+    "project_id": "zero-net-ee827",
+    "storage_bucket": "zero-net-ee827.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:922226754686:android:a15a7ac5f27f404fcc842f",
+        "android_client_info": {
+          "package_name": "com.example.zero_net_final"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDzavahY3cI5AwjH2X1vbUF_HyQK2R6D2k"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
