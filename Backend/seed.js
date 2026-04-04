@@ -8,6 +8,19 @@ async function main() {
     const salt = await bcrypt.genSalt(10);
     const passwordHash = await bcrypt.hash('password123', salt);
 
+    // Create Admin User
+    const admin = await prisma.user.upsert({
+        where: { email: 'admin@iiitb.ac.in' },
+        update: {},
+        create: {
+            name: 'System Admin',
+            email: 'admin@iiitb.ac.in',
+            passwordHash,
+            role: 'ADMIN',
+        },
+    });
+    console.log('Admin created.');
+
     const teacher = await prisma.user.upsert({
         where: { email: 'teacher@iiitb.ac.in' },
         update: {},
@@ -20,20 +33,21 @@ async function main() {
     });
 
     const studentNames = ['Ayush Shukla', 'Tanishq Yadav', 'Sanchit Shivang Mishra', 'Aryan Dwivedi', 'Rudransh Pratap Singh', 'Anik Aryan', 'Yajur Chatnani', 'Shubhi Narwaria'];
-    const students = await Promise.all(
-        studentNames.map((name, index) => {
-            return prisma.user.upsert({
-                where: { email: `student${index}@iiitb.ac.in` },
-                update: {},
-                create: {
-                    name,
-                    email: `student${index}@iiitb.ac.in`,
-                    passwordHash,
-                    role: 'STUDENT',
-                }
-            })
-        })
-    );
+
+    const studentPromises = studentNames.map((name, index) => {
+        return prisma.user.upsert({
+            where: { email: `student${index}@iiitb.ac.in` },
+            update: {},
+            create: {
+                name,
+                email: `student${index}@iiitb.ac.in`,
+                passwordHash,
+                role: 'STUDENT',
+            }
+        });
+    });
+
+    const students = await Promise.all(studentPromises);
 
     console.log('Users created.');
 
@@ -50,13 +64,15 @@ async function main() {
             }
         });
 
-        // Only enroll students if the class was just created
-        await Promise.all(students.map(student => prisma.studentClass.create({
-            data: {
-                studentId: student.id,
-                classId: mathClass.id
-            }
-        })));
+        console.log('Enrolling students...');
+        for (const student of students) {
+            await prisma.studentClass.create({
+                data: {
+                    studentId: student.id,
+                    classId: mathClass.id
+                }
+            });
+        }
         console.log('Class and enrollments created.');
     } else {
         console.log('Class already exists, skipping creation.');
@@ -108,7 +124,7 @@ async function main() {
 
             await prisma.submission.create({
                 data: {
-                    id: uuidv4(), // Simulating the mobile app generating the ID
+                    id: uuidv4(),
                     studentId: randomStudent.id,
                     lessonId: quizLesson.id,
                     score: randomScore,

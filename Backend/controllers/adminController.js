@@ -123,12 +123,14 @@ export const getAnalytics = async (req, res) => {
             where: {
                 studentId: { in: studentIds },
                 lesson: { classId: { in: classIds } }
-            }
+            },
+            include: { lesson: true }
         });
 
         const colors = ['blue', 'purple', 'emerald', 'amber', 'red'];
         const studentTableData = enrollments.map((enr, index) => {
-            const mySubs = studentSubs.filter(s => s.studentId === enr.studentId && s.lesson.classId === enr.classId);
+            const mySubs = studentSubs.filter(s => s.studentId === enr.studentId && s.lesson?.classId === enr.classId);
+            
             const quizzesTaken = mySubs.length;
             const stuAvgRaw = quizzesTaken > 0 ? mySubs.reduce((acc, sub) => acc + (sub.score || 0), 0) / quizzesTaken : 0;
             const initials = enr.student.name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
