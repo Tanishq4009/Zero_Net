@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:zero_net_final/quiz_database.dart';
 
 class HostQuizScreen extends StatefulWidget {
   final int quizId;
@@ -22,16 +23,17 @@ class HostQuizScreen extends StatefulWidget {
 class _HostQuizScreenState extends State<HostQuizScreen> {
   HttpServer? _server;
   String serverIp = "Detecting...";
-  bool isServerLive = false;
   List<Map<String, String>> connectedStudents = [];
-
-  // Steps: 0=Disclaimer, 1=Hotspot Setup, 2=Live QR
-  int currentStep = 0;
+  bool isExamStarted = false; // 👈 Exam Status Control
+  int currentStep = 0; // 0: Start, 1: Hotspot, 2: Lobby
 
   final TextEditingController _ssidController =
       TextEditingController(text: "ZeroNet_Quiz");
   final TextEditingController _passController =
       TextEditingController(text: "12345678");
+
+  final Color primaryBlue = const Color(0xFF2D4990);
+  final Color bgGrey = const Color(0xFFF8F9FD);
 
   @override
   void dispose() {
@@ -42,10 +44,8 @@ class _HostQuizScreenState extends State<HostQuizScreen> {
   }
 
   // --- SERVER LOGIC ---
-
   Future<void> _startOfflineServer() async {
     try {
-      // 1. Request Permissions
       if (Platform.isAndroid) {
         await [
           Permission.location,
@@ -53,7 +53,6 @@ class _HostQuizScreenState extends State<HostQuizScreen> {
         ].request();
       }
 
-      // FIX APPLIED: 2. Bind Server securely to IPv4 for Mobile Hotspot
       _server = await HttpServer.bind(
         InternetAddress.anyIPv4,
         8080,
@@ -64,54 +63,76 @@ class _HostQuizScreenState extends State<HostQuizScreen> {
         String requesterIp =
             request.connectionInfo!.remoteAddress.address;
 
-        // Route: Register Student
+        // 1. Student Registration
         if (request.uri.path == '/register_student') {
-          try {
-            final body = await utf8.decodeStream(request);
-            final data = jsonDecode(body);
-
-            setState(() {
-              if (!connectedStudents.any(
-                (s) => s['id'] == data['id'],
-              )) {
-                connectedStudents.add({
-                  "name": data['name'] ?? "Unknown",
-                  "id": data['id'] ?? "No ID",
-                  "ip": requesterIp,
-                });
-              }
-            });
-
-            _sendResponse(request, {
-              "status": "registered",
-              "teacher": "Online",
-            });
-          } catch (e) {
-            request.response
-              ..statusCode = HttpStatus.internalServerError
-              ..close();
-          }
+          final body = await utf8.decodeStream(request);
+          final data = jsonDecode(body);
+          setState(() {
+            if (!connectedStudents.any(
+              (s) => s['id'] == data['id'],
+            )) {
+              connectedStudents.add({
+                "name": data['name'] ?? "Unknown",
+                "id": data['id'] ?? "No ID",
+                "ip": requesterIp,
+              });
+            }
+          });
+          _sendResponse(request, {"status": "registered"});
         }
-        // Route: Fetch Quiz
+        // 2. Quiz Data Fetch (Control Logic here)
         else if (request.uri.path == '/fetch_quiz') {
+          // Check if Student is Kicked or not in list
           bool isAuthorized = connectedStudents.any(
             (s) => s['ip'] == requesterIp,
           );
 
-          if (isAuthorized) {
+          if (!isAuthorized) {
+            _sendError(
+              request,
+              HttpStatus.forbidden,
+              "You have been disconnected by the teacher.",
+            );
+            return;
+          }
+
+          // Check if Exam is actually started
+          if (!isExamStarted) {
+            _sendError(
+              request,
+              HttpStatus.locked,
+              "Exam has not started yet.",
+            );
+            return;
+          }
+
+          try {
+            final List<Map<String, dynamic>> rawQuestions =
+                await QuizDatabase.instance
+                    .getQuestionsForQuiz(widget.quizId);
+
+            List<Map<String, dynamic>> filteredQuestions =
+                rawQuestions.map((q) {
+                  var map = Map<String, dynamic>.from(q);
+                  map.remove('correct');
+                  return map;
+                }).toList();
+
             _sendResponse(request, {
               "quiz_id": widget.quizId,
               "title": widget.quizTitle,
-              "questions": [],
+              "questions": filteredQuestions,
+              "duration_minutes": 10, // Optional timer
             });
-          } else {
-            request.response
-              ..statusCode = HttpStatus.forbidden
-              ..close();
+          } catch (e) {
+            _sendError(
+              request,
+              HttpStatus.internalServerError,
+              "Database Error",
+            );
           }
         }
       });
-
       setState(() => currentStep = 1);
     } catch (e) {
       _showSnackBar("Server Error: $e");
@@ -125,29 +146,33 @@ class _HostQuizScreenState extends State<HostQuizScreen> {
     request.response
       ..statusCode = HttpStatus.ok
       ..headers.contentType = ContentType.json
-      ..headers.add(
-        "Access-Control-Allow-Origin",
-        "*",
-      ) // For safety
+      ..headers.add("Access-Control-Allow-Origin", "*")
       ..write(jsonEncode(data))
+      ..close();
+  }
+
+  void _sendError(
+    HttpRequest request,
+    int code,
+    String msg,
+  ) {
+    request.response
+      ..statusCode = code
+      ..write(msg)
       ..close();
   }
 
   Future<void> _finalizeAndLive() async {
     _showLoading();
     await Future.delayed(const Duration(seconds: 2));
-
     try {
       List<NetworkInterface> interfaces =
           await NetworkInterface.list(
             includeLoopback: false,
-            type: InternetAddressType
-                .IPv4, // IPv4 ko priority dete hain
+            type: InternetAddressType.IPv4,
           );
-
       String? detectedIp;
       for (var interface in interfaces) {
-        // Android Hotspot interfaces aksar 'ap0', 'wlan1' ya 'softap' hote hain
         for (var addr in interface.addresses) {
           if (!addr.isLoopback &&
               addr.type == InternetAddressType.IPv4) {
@@ -156,12 +181,8 @@ class _HostQuizScreenState extends State<HostQuizScreen> {
           }
         }
       }
-
-      if (!mounted) return;
       Navigator.pop(context);
-
       setState(() {
-        // Agar detect nahi hui toh fallback, par koshish detected ki rahegi
         serverIp = detectedIp ?? "192.168.43.1";
         currentStep = 2;
       });
@@ -172,98 +193,140 @@ class _HostQuizScreenState extends State<HostQuizScreen> {
   }
 
   // --- UI BUILDERS ---
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FD),
+      backgroundColor: bgGrey,
       appBar: AppBar(
         title: Text(
           widget.quizTitle,
           style: const TextStyle(
             fontWeight: FontWeight.bold,
+            color: Colors.black,
           ),
         ),
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black,
-        elevation: 0,
         centerTitle: true,
+        backgroundColor: Colors.white,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(
+            Icons.arrow_back,
+            color: Colors.black,
+          ),
+          onPressed: () => Navigator.pop(context),
+        ),
       ),
-      body: _buildBody(),
+      body: _buildCurrentStep(),
     );
   }
 
-  Widget _buildBody() {
-    if (currentStep == 0) return _buildStepStart();
-    if (currentStep == 1) return _buildStepHotspot();
-    return _buildStepQR();
+  Widget _buildCurrentStep() {
+    switch (currentStep) {
+      case 0:
+        return _buildStartScreen();
+      case 1:
+        return _buildHotspotSetup();
+      case 2:
+        return _buildLobby();
+      default:
+        return Container();
+    }
   }
 
-  Widget _buildStepStart() {
+  Widget _buildStartScreen() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(30),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.security_rounded,
+              size: 100,
+              color: primaryBlue,
+            ),
+            const SizedBox(height: 20),
+            const Text(
+              "Offline Exam Hosting",
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              "Teacher's device will act as a local server.\nNo internet needed.",
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.grey),
+            ),
+            const Spacer(),
+            _primaryBtn(
+              "INITIALIZE SERVER",
+              Icons.lan,
+              _startOfflineServer,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHotspotSetup() {
     return Padding(
       padding: const EdgeInsets.all(30),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(
-            Icons.security,
-            size: 100,
-            color: Color(0xFF2D4990),
-          ),
-          const SizedBox(height: 20),
-          const Text(
-            "Secure Offline Mode",
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 10),
-          const Text(
-            "Server will run on your local IP.\nNo Internet Required.",
-            textAlign: TextAlign.center,
-          ),
-          const Spacer(),
-          _fullWidthButton(
-            "LAUNCH SERVER",
-            const Color(0xFF2D4990),
-            _startOfflineServer,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStepHotspot() {
-    return Padding(
-      padding: const EdgeInsets.all(25),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            "Setup Hotspot",
+            "Network Details",
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.bold,
             ),
           ),
-          const SizedBox(height: 20),
-          _inputField("SSID (WiFi Name)", _ssidController),
+          const SizedBox(height: 25),
+          _inputField(
+            _ssidController,
+            "SSID (WiFi Name)",
+            Icons.wifi,
+          ),
           const SizedBox(height: 15),
-          _inputField("Password", _passController),
+          _inputField(
+            _passController,
+            "Hotspot Password",
+            Icons.lock_outline,
+          ),
           const Spacer(),
-          const Text(
-            "⚠️ Switch ON your Hotspot now before proceeding.",
-            style: TextStyle(
-              color: Colors.redAccent,
-              fontSize: 13,
-              fontWeight: FontWeight.bold,
+          Container(
+            padding: const EdgeInsets.all(15),
+            decoration: BoxDecoration(
+              color: Colors.red.shade50,
+              borderRadius: BorderRadius.circular(15),
+            ),
+            child: const Row(
+              children: [
+                Icon(
+                  Icons.warning_amber_rounded,
+                  color: Colors.red,
+                ),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    "Switch ON your Mobile Hotspot manually before proceeding.",
+                    style: TextStyle(
+                      color: Colors.red,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 10),
-          _fullWidthButton(
-            "GENERATE QR",
-            Colors.green,
+          const SizedBox(height: 20),
+          _primaryBtn(
+            "ACTIVATE LOBBY",
+            Icons.qr_code,
             _finalizeAndLive,
           ),
         ],
@@ -271,211 +334,224 @@ class _HostQuizScreenState extends State<HostQuizScreen> {
     );
   }
 
-  Widget _buildStepQR() {
-    String formattedIp = serverIp.contains(':')
-        ? "[$serverIp]"
-        : serverIp;
-
-    // ZN | SSID | PASS | IP
-    String qrData =
-        "ZN|${_ssidController.text}|${_passController.text}|$formattedIp";
-
+  Widget _buildLobby() {
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(24),
       child: Column(
         children: [
-          _buildQRCard(qrData),
-          const SizedBox(height: 25),
+          // QR CARD
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(30),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.05),
+                  blurRadius: 20,
+                ),
+              ],
+            ),
+            child: Column(
+              children: [
+                const Text(
+                  "SCAN TO JOIN",
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    color: Color(0xFF2D4990),
+                  ),
+                ),
+                const SizedBox(height: 15),
+                QrImageView(
+                  data:
+                      "ZN|${_ssidController.text.trim()}|${_passController.text.trim()}|$serverIp",
+                  size: 200,
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  "Server IP: $serverIp",
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Colors.grey,
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 30),
+
+          // CONTROL BUTTONS
+          Row(
+            children: [
+              Expanded(
+                child: _actionBtn(
+                  isExamStarted
+                      ? "STOP EXAM"
+                      : "START EXAM",
+                  isExamStarted ? Colors.red : Colors.green,
+                  () => setState(
+                    () => isExamStarted = !isExamStarted,
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 30),
+
+          // STUDENT LIST
           Row(
             mainAxisAlignment:
                 MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                "STUDENTS JOINED",
-                style: TextStyle(
+              Text(
+                "STUDENTS JOINED (${connectedStudents.length})",
+                style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   color: Colors.blueGrey,
                 ),
               ),
-              Chip(
-                label: Text(
-                  "${connectedStudents.length}",
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                backgroundColor: const Color(0xFF2D4990),
+              const Icon(
+                Icons.people_outline,
+                color: Colors.blueGrey,
               ),
             ],
           ),
           const Divider(),
-          _buildStudentList(),
-          const SizedBox(height: 30),
-          _fullWidthButton(
-            "START EXAM",
-            const Color(0xFF2D4990),
-            connectedStudents.isEmpty
-                ? null
-                : () {
-                    _showSnackBar("Exam Started!");
-                  },
-          ),
+          connectedStudents.isEmpty
+              ? const Padding(
+                  padding: EdgeInsets.all(20),
+                  child: Text(
+                    "Waiting for students...",
+                    style: TextStyle(color: Colors.grey),
+                  ),
+                )
+              : ListView.builder(
+                  shrinkWrap: true,
+                  physics:
+                      const NeverScrollableScrollPhysics(),
+                  itemCount: connectedStudents.length,
+                  itemBuilder: (c, i) => _studentTile(i),
+                ),
         ],
       ),
     );
   }
 
-  Widget _buildQRCard(String data) {
+  // --- HELPER WIDGETS ---
+  Widget _studentTile(int index) {
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(25),
+      margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(30),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(15),
       ),
-      child: Column(
-        children: [
-          const Text(
-            "STUDENTS MUST SCAN THIS",
-            style: TextStyle(
-              fontWeight: FontWeight.w900,
-              color: Color(0xFF2D4990),
-            ),
+      child: ListTile(
+        leading: const CircleAvatar(
+          backgroundColor: Color(0xFFF0F4FF),
+          child: Icon(
+            Icons.person,
+            color: Color(0xFF2D4990),
           ),
-          const SizedBox(height: 20),
-          QrImageView(
-            data: data,
-            version: QrVersions.auto,
-            size: 200.0,
-            gapless: false,
-          ),
-          const SizedBox(height: 15),
-          SelectableText(
-            "IP: $serverIp",
-            style: const TextStyle(
-              fontSize: 12,
-              color: Colors.grey,
-              fontFamily: 'monospace',
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStudentList() {
-    if (connectedStudents.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 20),
-        child: Text(
-          "No students connected yet...",
-          style: TextStyle(color: Colors.grey),
         ),
-      );
-    }
-    return ListView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: connectedStudents.length,
-      itemBuilder: (context, index) {
-        final student = connectedStudents[index];
-        return ListTile(
-          leading: const CircleAvatar(
-            backgroundColor: Color(0xFFE0E7FF),
-            child: Icon(
-              Icons.person,
-              color: Color(0xFF2D4990),
-            ),
+        title: Text(
+          connectedStudents[index]['name']!,
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
           ),
-          title: Text(
-            student['name']!,
-            style: const TextStyle(
-              fontWeight: FontWeight.bold,
-            ),
+        ),
+        subtitle: Text(
+          "ID: ${connectedStudents[index]['id']}",
+        ),
+        trailing: IconButton(
+          icon: const Icon(
+            Icons.person_remove_outlined,
+            color: Colors.red,
           ),
-          subtitle: Text(
-            "ID: ${student['id']} | IP: ${student['ip']}",
-          ),
-          trailing: IconButton(
-            icon: const Icon(
-              Icons.remove_circle_outline,
-              color: Colors.red,
-            ),
-            onPressed: () => setState(
-              () => connectedStudents.removeAt(index),
-            ),
-          ),
-        );
-      },
+          onPressed: () {
+            setState(() {
+              connectedStudents.removeAt(
+                index,
+              ); // 👈 KICK LOGIC
+            });
+          },
+        ),
+      ),
     );
   }
 
   Widget _inputField(
-    String label,
-    TextEditingController controller,
+    TextEditingController ctrl,
+    String hint,
+    IconData icon,
   ) {
     return TextField(
-      controller: controller,
+      controller: ctrl,
       decoration: InputDecoration(
-        labelText: label,
+        labelText: hint,
+        prefixIcon: Icon(icon, color: primaryBlue),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+        ),
         filled: true,
         fillColor: Colors.white,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
+      ),
+    );
+  }
+
+  Widget _primaryBtn(String t, IconData i, VoidCallback a) {
+    return SizedBox(
+      width: double.infinity,
+      height: 60,
+      child: ElevatedButton.icon(
+        onPressed: a,
+        icon: Icon(i, color: Colors.white),
+        label: Text(
+          t,
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: primaryBlue,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
         ),
       ),
     );
   }
 
-  Widget _fullWidthButton(
-    String label,
-    Color color,
-    VoidCallback? action,
-  ) {
+  Widget _actionBtn(String t, Color c, VoidCallback a) {
     return SizedBox(
-      width: double.infinity,
+      height: 55,
       child: ElevatedButton(
-        onPressed: action,
+        onPressed: a,
         style: ElevatedButton.styleFrom(
-          backgroundColor: color,
-          disabledBackgroundColor: Colors.grey.shade300,
-          padding: const EdgeInsets.symmetric(vertical: 18),
+          backgroundColor: c,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(15),
           ),
         ),
         child: Text(
-          label,
+          t,
           style: const TextStyle(
             color: Colors.white,
             fontWeight: FontWeight.bold,
-            fontSize: 16,
           ),
         ),
       ),
     );
   }
 
-  void _showLoading() {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (c) =>
-          const Center(child: CircularProgressIndicator()),
-    );
-  }
-
-  void _showSnackBar(String msg) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(msg)));
-  }
+  void _showLoading() => showDialog(
+    context: context,
+    builder: (c) =>
+        const Center(child: CircularProgressIndicator()),
+  );
+  void _showSnackBar(String m) => ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(m)));
 }

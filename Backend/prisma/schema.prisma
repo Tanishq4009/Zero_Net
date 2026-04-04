@@ -1,0 +1,118 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  TEACHER
+  STUDENT
+}
+
+enum ContentType {
+  PDF
+  VIDEO
+  TEXT
+  QUIZ
+}
+
+model Class {
+  id            String         @id @default(uuid())
+  name          String
+  subject       String
+  status        String         @default("Active")
+  teacherId     String?
+  teacher       User?           @relation("TeacherClasses", fields: [teacherId], references: [id])
+  students      StudentClass[]
+  lessons       Lesson[]
+  notifications Notification[]
+}
+
+model User {
+  id           String @id @default(uuid())
+  name         String
+  email        String @unique
+  passwordHash String
+  role         Role   @default(STUDENT)
+
+  classesTaught     Class[]        @relation("TeacherClasses")
+  enrollments       StudentClass[]
+  submissions       Submission[]   @relation("StudentSubmissions")
+  lessons           Lesson[]       @relation("AuthorLessons")
+  notificationsSent Notification[] @relation("AuthorNotifications")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model StudentClass {
+  studentId String
+  classId   String
+  student   User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  class     Class  @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@id([studentId, classId])
+}
+
+model Lesson {
+  id          String      @id @default(uuid())
+  title       String
+  type        ContentType
+  contentUrl  String?
+  textContent String?
+
+  authorId String?
+  author   User?   @relation("AuthorLessons", fields: [authorId], references: [id])
+
+  classId String?
+  class   Class?  @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  quizzes      QuizQuestion[]
+  submsissions Submission[]
+
+  createdAt DateTime @default(now())
+}
+
+model QuizQuestion {
+  id       String @id @default(uuid())
+  lessonId String
+  lesson   Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  questionText String
+  type         String
+
+  optA    String?
+  optB    String?
+  optC    String?
+  optD    String?
+  correct String?
+}
+
+model Submission {
+  id        String @id @default(uuid())
+  studentId String
+  student   User   @relation("StudentSubmissions", fields: [studentId], references: [id], onDelete: Cascade)
+
+  lessonId String
+  lesson   Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  score       Int?
+  answers     String
+  completedAt DateTime @default(now())
+}
+
+model Notification {
+  id            String  @id @default(uuid())
+  title         String
+  message       String
+  type          String
+  targetClassId String?
+  targetClass   Class?  @relation(fields: [targetClassId], references: [id], onDelete: Cascade)
+
+  authorId  String?
+  author    User?    @relation("AuthorNotifications", fields: [authorId], references: [id])
+  createdAt DateTime @default(now())
+}

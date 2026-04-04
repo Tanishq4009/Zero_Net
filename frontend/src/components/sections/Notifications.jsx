@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from "react";
 import { Loader2 } from "lucide-react";
 
-const Notifications = () => {
+const Notifications = ({ user }) => {
+  const isAdmin = user?.role === "ADMIN";
+
   const [notifType, setNotifType] = useState("announcement");
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
@@ -59,7 +61,7 @@ const Notifications = () => {
             title,
             message,
             type: notifType,
-            targetClassId: targetClass,
+            targetClassId: targetClass === "ALL" ? null : targetClass,
           }),
         },
       );
@@ -115,7 +117,8 @@ const Notifications = () => {
               onChange={(e) => setTargetClass(e.target.value)}
               className="w-full px-4 py-3 bg-slate-700 border border-slate-600 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
-              <option value="ALL">All Users</option>
+              {isAdmin && <option value="ALL">All Users</option>}
+              {!isAdmin && <option value="">Select a Class...</option>}
               {classes.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}

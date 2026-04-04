@@ -70,7 +70,6 @@ const Analytics = ({ user }) => {
     : analytics.studentTableData.filter((s) => s.quizzes > 0);
 
   const exportToCSV = () => {
-    // 1. Create Headers
     const headers = [
       "Student Name",
       "Class",
@@ -78,8 +77,6 @@ const Analytics = ({ user }) => {
       "Avg Score",
       "Attendance",
     ];
-
-    // 2. Map data to rows
     const rows = displayedStudents.map((student) => [
       student.name,
       student.className,
@@ -88,13 +85,11 @@ const Analytics = ({ user }) => {
       student.attendance,
     ]);
 
-    // 3. Combine into a CSV string
     const csvContent = [
       headers.join(","),
       ...rows.map((r) => r.join(",")),
     ].join("\n");
 
-    // 4. Create a Blob and trigger download
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
@@ -106,17 +101,11 @@ const Analytics = ({ user }) => {
 
   const exportToPDF = () => {
     const doc = new jsPDF();
-
-    // Add a Title
     doc.setFontSize(18);
     doc.text("ZeroNet Student Performance Report", 14, 22);
-
-    // Add a Date subtitle
     doc.setFontSize(11);
     doc.setTextColor(100);
     doc.text(`Generated on: ${new Date().toLocaleDateString()}`, 14, 30);
-
-    // Define Table Columns and Rows
     const tableColumn = [
       "Student Name",
       "Class",
@@ -131,14 +120,12 @@ const Analytics = ({ user }) => {
       `${student.score}%`,
       student.attendance,
     ]);
-
-    // Generate the Table
     autoTable(doc, {
       head: [tableColumn],
       body: tableRows,
       startY: 35,
       theme: "striped",
-      headStyles: { fillColor: [59, 130, 246] }, // Blue header matching your theme
+      headStyles: { fillColor: [59, 130, 246] },
       styles: { fontSize: 10 },
     });
 
@@ -172,7 +159,6 @@ const Analytics = ({ user }) => {
         </div>
       </div>
 
-      {/* Top Stat Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
         <StatCard
           icon={ClipboardCheck}
@@ -182,13 +168,6 @@ const Analytics = ({ user }) => {
           iconColor={avatarMap.blue[0]}
         />
         <StatCard
-          icon={CheckCircle}
-          title="Completion Rate"
-          value="87%"
-          bg="rgba(16, 185, 129, 0.2)"
-          iconColor={avatarMap.emerald[0]}
-        />
-        <StatCard
           icon={TrendingUp}
           title="Average Score"
           value={`${analytics.topStats.averageScore}%`}
@@ -196,15 +175,21 @@ const Analytics = ({ user }) => {
           iconColor={avatarMap.purple[0]}
         />
         <StatCard
+          icon={CheckCircle}
+          title="Completion Rate"
+          value={`${analytics.topStats.completionRate}%`}
+          bg="rgba(16, 185, 129, 0.2)"
+          iconColor={avatarMap.emerald[0]}
+        />
+        <StatCard
           icon={Clock}
           title="Avg. Time Spent"
-          value="24m"
+          value={`${analytics.topStats.avgTimeSpent}m`}
           bg="rgba(245, 158, 11, 0.2)"
           iconColor={avatarMap.amber[0]}
         />
       </div>
 
-      {/* Middle Section: Distribution & Subjects */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-slate-800 rounded-2xl p-6 border border-slate-700">
           <h3 className="text-lg font-semibold text-white mb-4">
@@ -253,7 +238,6 @@ const Analytics = ({ user }) => {
         </div>
       </div>
 
-      {/* Bottom Table */}
       <div className="bg-slate-800 rounded-2xl border border-slate-700 overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-700">
           <h3 className="text-lg font-semibold text-white">
@@ -341,7 +325,7 @@ const Analytics = ({ user }) => {
   );
 };
 
-// Reusable Components
+// eslint-disable-next-line no-unused-vars
 function StatCard({ icon: Icon, title, value, bg, iconColor }) {
   return (
     <div className="bg-slate-800 rounded-2xl p-6 border border-slate-700">
