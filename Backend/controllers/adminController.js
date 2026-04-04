@@ -4,126 +4,97 @@ import bcrypt from "bcrypt";
 // GET /api/admin/dashboard-stats
 export const getDashboardStats = async (req, res) => {
   try {
-    const { role, userId } = req.user;
-    const isAdmin = role === "ADMIN";
-    const teacherCount = isAdmin
-      ? await prisma.user.count({ where: { role: "TEACHER" } })
-      : 0;
+    const activeTeachers = await prisma.user.count({
+      where: { role: "TEACHER" },
+    });
+    const totalStudents = await prisma.user.count({
+      where: { role: "STUDENT" },
+    });
+    const lessonsUploaded = await prisma.lesson.count();
+    const quizzesToReview = await prisma.submission.count({
+      where: { status: "Pending" },
+    });
+    const chartData = [0, 0, 0, 0, 0, 0, 0];
+    const today = new Date();
 
-    const teacherClasses = isAdmin
-      ? []
-      : await prisma.class.findMany({
-          where: { teacherId: userId },
-          select: { id: true },
-        });
-    const classIds = teacherClasses.map((c) => c.id);
+    for (let i = 0; i < 7; i++) {
+      const targetDate = new Date(today);
+      targetDate.setDate(today.getDate() - (6 - i));
+      targetDate.setHours(0, 0, 0, 0);
 
-    const studentCount = isAdmin
-      ? await prisma.user.count({ where: { role: "STUDENT" } })
-      : await prisma.studentClass.count({
-          where: { classId: { in: classIds } },
-        });
+      const nextDate = new Date(targetDate);
+      nextDate.setDate(targetDate.getDate() + 1);
 
-    const lessonCount = isAdmin
-      ? await prisma.lesson.count()
-      : await prisma.lesson.count({ where: { authorId: userId } });
+      const dailySubmissions = await prisma.submission.findMany({
+        where: {
+          completedAt: {
+            gte: targetDate,
+            lt: nextDate,
+          },
+        },
+        select: { score: true },
+      });
+
+      if (dailySubmissions.length > 0) {
+        const avg =
+          dailySubmissions.reduce((acc, sub) => acc + (sub.score || 0), 0) /
+          dailySubmissions.length;
+        chartData[i] = Math.round(avg);
+      }
+    }
 
     const recentLessons = await prisma.lesson.findMany({
-      where: isAdmin ? {} : { authorId: userId },
+      take: 5,
       orderBy: { createdAt: "desc" },
-      take: 3,
-      include: { author: { select: { name: true } } },
+      include: { author: true },
     });
 
     const recentSubmissions = await prisma.submission.findMany({
-      where: isAdmin ? {} : { lesson: { authorId: userId } },
+      take: 5,
       orderBy: { completedAt: "desc" },
-      take: 3,
-      include: { student: { select: { name: true } } },
+      include: { student: true, lesson: true },
     });
 
-    const recentNotifications = await prisma.notification.findMany({
-      where: isAdmin
-        ? {}
-        : {
-            OR: [
-              { authorId: userId },
-              { targetClassId: { in: classIds } },
-              { targetClassId: null },
-            ],
-          },
-      orderBy: { createdAt: "desc" },
-      take: 3,
-      include: { author: { select: { name: true } } },
-    });
+    let recentActivity = [];
 
-    const activities = [
-      ...recentLessons.map((l) => ({
+    recentLessons.forEach((l) => {
+      recentActivity.push({
         id: `lesson-${l.id}`,
         type: "lesson",
-        title: "Content Uploaded",
-        desc: `New ${l.type} lesson by ${l.author?.name}`,
+        title: "New Lesson Uploaded",
+        desc: `${l.author?.name || "A teacher"} uploaded '${l.title}'`,
         time: l.createdAt,
-      })),
-      ...recentSubmissions.map((s) => ({
+      });
+    });
+
+    recentSubmissions.forEach((s) => {
+      recentActivity.push({
         id: `sub-${s.id}`,
-        type: "submission",
+        type: "quiz",
         title: "Quiz Submitted",
-        desc: `${s.student?.name} submitted a quiz`,
+        desc: `${s.student?.name || "A student"} completed '${s.lesson?.title}'`,
         time: s.completedAt,
-      })),
-      ...recentNotifications.map((n) => ({
-        id: `notif-${n.id}`,
-        type: "notification",
-        title: "Announcement",
-        desc: `"${n.title}"`,
-        time: n.createdAt,
-      })),
-    ]
-      .sort((a, b) => new Date(b.time) - new Date(a.time))
-      .slice(0, 5);
-
-    const sevenDaysAgo = new Date();
-    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-
-    const recentPerformances = await prisma.submission.findMany({
-      where: {
-        completedAt: { gte: sevenDaysAgo },
-        score: { not: null },
-        ...(isAdmin ? {} : { lesson: { authorId: userId } }),
-      },
-      select: { score: true, completedAt: true },
+      });
     });
 
-    const weeklyPerformance = [0, 0, 0, 0, 0, 0, 0];
-    const counts = [0, 0, 0, 0, 0, 0, 0];
-
-    recentPerformances.forEach((sub) => {
-      let dayIndex = sub.completedAt.getDay() - 1;
-      if (dayIndex === -1) dayIndex = 6;
-      weeklyPerformance[dayIndex] += sub.score;
-      counts[dayIndex] += 1;
-    });
-
-    for (let i = 0; i < 7; i++) {
-      if (counts[i] > 0)
-        weeklyPerformance[i] = Math.round(weeklyPerformance[i] / counts[i]);
-    }
+    recentActivity.sort((a, b) => new Date(b.time) - new Date(a.time));
+    recentActivity = recentActivity.slice(0, 6);
 
     res.status(200).json({
       success: true,
       data: {
         stats: {
-          activeTeachers: teacherCount,
-          totalStudents: studentCount,
-          lessonsUploaded: lessonCount,
-          quizzesToReview: 0,
+          activeTeachers,
+          totalStudents,
+          lessonsUploaded,
+          quizzesToReview,
         },
-        chartData: weeklyPerformance,
-        recentActivity: activities,
+        chartData,
+        recentActivity,
       },
     });
-  } catch {
+  } catch (error) {
+    console.error("Dashboard Stats Error:", error);
     res
       .status(500)
       .json({ success: false, error: "Failed to fetch dashboard stats." });

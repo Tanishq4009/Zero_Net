@@ -7,8 +7,6 @@ async function main() {
 
     const salt = await bcrypt.genSalt(10);
     const passwordHash = await bcrypt.hash('password123', salt);
-
-    // Create Admin User
     const admin = await prisma.user.upsert({
         where: { email: 'admin@iiitb.ac.in' },
         update: {},
@@ -121,15 +119,29 @@ async function main() {
         for(let j = 0; j < 2; j++) {
             const randomStudent = students[Math.floor(Math.random() * students.length)];
             const randomScore = Math.floor(Math.random() * 41) + 60;
-
-            await prisma.submission.create({
-                data: {
+            await prisma.submission.upsert({
+                where: {
+                    lessonId_studentId: {
+                        lessonId: quizLesson.id,
+                        studentId: randomStudent.id
+                    }
+                },
+                update: {
+                    score: randomScore,
+                    mcqScore: randomScore,
+                    completedAt: pastDate,
+                },
+                create: {
                     id: uuidv4(),
                     studentId: randomStudent.id,
                     lessonId: quizLesson.id,
                     score: randomScore,
+                    mcqScore: randomScore,
+                    shortScore: 0,
+                    status: 'Graded',
+                    isPublished: true,
                     completedAt: pastDate,
-                    answers: "{}"
+                    responsesJson: "{}"
                 }
             });
         }
