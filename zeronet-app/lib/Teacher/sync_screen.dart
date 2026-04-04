@@ -1,5 +1,7 @@
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart'; // NAYA IMPORT
+import 'package:shared_preferences/shared_preferences.dart'; // NAYA IMPORT
 import 'package:zero_net_final/content_database.dart';
 import 'dart:io';
 
@@ -14,6 +16,8 @@ class SyncStatusScreen extends StatefulWidget {
 class _SyncStatusScreenState
     extends State<SyncStatusScreen> {
   bool _isSyncing = false;
+  final FirebaseFirestore _firestore =
+      FirebaseFirestore.instance; // Firestore Instance
 
   // Theme Palette
   final Color bgDark = const Color(0xFF0F172A);
@@ -21,32 +25,33 @@ class _SyncStatusScreenState
   final Color emeraldGreen = const Color(0xFF10B981);
   final Color pendingOrange = const Color(0xFFF59E0B);
 
+  // --- LOGIC: INTERNET CHECK ---
   Future<bool> _checkInternet() async {
     try {
       final List<ConnectivityResult> connectivityResult =
           await (Connectivity().checkConnectivity());
       if (connectivityResult.contains(
-            ConnectivityResult.mobile,
-          ) ||
-          connectivityResult.contains(
-            ConnectivityResult.wifi,
-          ) ||
-          connectivityResult.contains(
-            ConnectivityResult.ethernet,
-          )) {
-        return true;
-      }
-      return false;
-    } on SocketException catch (_) {
+        ConnectivityResult.none,
+      ))
+        return false;
+
+      // Ping google to verify actual internet access
+      final result = await InternetAddress.lookup(
+        'google.com',
+      );
+      return result.isNotEmpty &&
+          result[0].rawAddress.isNotEmpty;
+    } catch (_) {
       return false;
     }
   }
 
+  // --- LOGIC: FIREBASE SYNC PROCESS ---
   Future<void> _startSyncProcess() async {
     bool hasNet = await _checkInternet();
     if (!hasNet) {
       _showSnack(
-        "Check your internet connection!",
+        "UPLINK ERROR: No active internet connection!",
         Colors.redAccent,
       );
       return;
@@ -55,31 +60,62 @@ class _SyncStatusScreenState
     setState(() => _isSyncing = true);
 
     try {
+      // 1. Fetch pending lessons from local SQLite
       final pendingItems = await ContentDatabase.instance
           .getUnsyncedData();
+
       if (pendingItems.isEmpty) {
-        _showSnack("No new items to sync.", Colors.white38);
+        _showSnack(
+          "All nodes are already archived in cloud.",
+          Colors.white38,
+        );
       } else {
+        final prefs = await SharedPreferences.getInstance();
+        String teacherId =
+            prefs.getString('user_id') ?? "UNKNOWN_TEACHER";
+
+        int successCount = 0;
+
         for (var item in pendingItems) {
           final dynamic rawId = item['content_id'];
           if (rawId != null) {
             int cId = int.parse(rawId.toString());
-            // TODO: Firebase Upload Logic
+
+            // 2. FIREBASE UPLOAD LOGIC
+            // Hum 'lessons' collection mein data bhej rahe hain
+            await _firestore
+                .collection('lessons')
+                .doc("LID_$cId")
+                .set({
+                  'lesson_id': cId,
+                  'teacher_id': teacherId,
+                  'title': item['title'],
+                  'content_type': item['content_type'],
+                  'content_data':
+                      item['content_data'], // PDF URL, Video URL or Text
+                  'sync_time': FieldValue.serverTimestamp(),
+                });
+
+            // 3. Update local SQLite status to 'Synced' (1)
             await ContentDatabase.instance.updateSyncStatus(
               cId,
             );
+            successCount++;
           }
         }
+
         _showSnack(
-          "Sync Completed Successfully!",
+          "SYNC COMPLETE: $successCount lessons secured to cloud.",
           emeraldGreen,
         );
+        setState(() {}); // Refresh UI list
       }
     } catch (e) {
-      _showSnack("Sync failed: $e", Colors.redAccent);
+      _showSnack("CLOUD FAULT: $e", Colors.redAccent);
+      debugPrint("Sync Error: $e");
+    } finally {
+      if (mounted) setState(() => _isSyncing = false);
     }
-
-    setState(() => _isSyncing = false);
   }
 
   void _showSnack(String msg, Color color) {
@@ -173,17 +209,24 @@ class _SyncStatusScreenState
       style: ElevatedButton.styleFrom(
         backgroundColor: emeraldGreen,
         foregroundColor: bgDark,
+        disabledBackgroundColor: surfaceDark,
         minimumSize: const Size(double.infinity, 60),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
         ),
         elevation: 8,
-        shadowColor: emeraldGreen.withOpacity(0.4),
       ),
       child: _isSyncing
-          ? CircularProgressIndicator(color: bgDark)
+          ? const SizedBox(
+              height: 24,
+              width: 24,
+              child: CircularProgressIndicator(
+                color: Color(0xFF0F172A),
+                strokeWidth: 3,
+              ),
+            )
           : const Text(
-              'INITIALIZE SYNC',
+              'INITIALIZE CLOUD SYNC',
               style: TextStyle(
                 fontWeight: FontWeight.w900,
                 letterSpacing: 1.5,
@@ -210,8 +253,8 @@ class _SyncStatusScreenState
       ),
       const SizedBox(height: 16),
       if (items.isEmpty)
-        Padding(
-          padding: const EdgeInsets.only(left: 4),
+        const Padding(
+          padding: EdgeInsets.only(left: 4),
           child: Text(
             "No items found",
             style: TextStyle(
@@ -350,8 +393,8 @@ class _SyncStatusScreenState
               Text(
                 count > 0
                     ? '$count items awaiting upload'
-                    : 'All local data is backed up',
-                style: TextStyle(
+                    : 'All local lessons are secured in cloud',
+                style: const TextStyle(
                   color: Colors.white54,
                   fontSize: 13,
                 ),
