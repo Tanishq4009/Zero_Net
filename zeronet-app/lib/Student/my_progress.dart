@@ -1,7 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zero_net_final/result_database.dart'; // Apna DB path check kar lena
 
 class MyProgressScreen extends StatelessWidget {
   const MyProgressScreen({super.key});
+
+  // --- LOGIC: FETCH DATA DYNAMICALLY ---
+  Future<List<Map<String, dynamic>>>
+  _getStudentIdAndFetchResults() async {
+    final prefs = await SharedPreferences.getInstance();
+    String id = prefs.getString('user_id') ?? "";
+    // Sirf published results fetch honge
+    return await ResultDatabase.instance
+        .getPublishedResults(id);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -10,141 +22,205 @@ class MyProgressScreen extends StatelessWidget {
     const Color surfaceDark = Color(0xFF1E293B);
     const Color emeraldGreen = Color(0xFF10B981);
 
-    return Scaffold(
-      backgroundColor: bgDark,
-      appBar: AppBar(
-        backgroundColor: bgDark,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        leadingWidth: 70,
-        leading: Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: Container(
-            decoration: BoxDecoration(
-              color: surfaceDark,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: emeraldGreen.withOpacity(0.2),
-              ),
-            ),
-            child: IconButton(
-              icon: const Icon(
-                Icons.arrow_back_ios_new_rounded,
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _getStudentIdAndFetchResults(),
+      builder: (context, snapshot) {
+        // 1. Loading State
+        if (snapshot.connectionState ==
+            ConnectionState.waiting) {
+          return const Scaffold(
+            backgroundColor: bgDark,
+            body: Center(
+              child: CircularProgressIndicator(
                 color: emeraldGreen,
-                size: 18,
               ),
-              onPressed: () => Navigator.pop(context),
+            ),
+          );
+        }
+
+        // 2. Error or Empty State
+        if (!snapshot.hasData || snapshot.data!.isEmpty) {
+          return _buildEmptyState(
+            bgDark,
+            surfaceDark,
+            emeraldGreen,
+          );
+        }
+
+        // 3. Success State (Data Received)
+        var results = snapshot.data!;
+
+        // --- DYNAMIC CALCULATIONS ---
+        int totalQuizzes = results.length;
+
+        // Calculate total marks and max marks for all quizzes
+        int totalScored = results.fold(
+          0,
+          (sum, item) => sum + (item['total_marks'] as int),
+        );
+        int totalPossible = results.fold(
+          0,
+          (sum, item) => sum + (item['max_marks'] as int),
+        );
+
+        double avgScore = totalPossible == 0
+            ? 0
+            : (totalScored / totalPossible) * 100;
+
+        return Scaffold(
+          backgroundColor: bgDark,
+          appBar: AppBar(
+            backgroundColor: bgDark,
+            elevation: 0,
+            scrolledUnderElevation: 0,
+            leadingWidth: 70,
+            leading: Padding(
+              padding: const EdgeInsets.all(8.0),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: surfaceDark,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: emeraldGreen.withOpacity(0.2),
+                  ),
+                ),
+                child: IconButton(
+                  icon: const Icon(
+                    Icons.arrow_back_ios_new_rounded,
+                    color: emeraldGreen,
+                    size: 18,
+                  ),
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ),
+            ),
+            title: const Text(
+              "Performance Terminal",
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 20,
+              ),
             ),
           ),
-        ),
-        title: const Text(
-          "Performance Terminal",
-          style: TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
-            fontSize: 20,
-          ),
-        ),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Top Stats Row (Cyber Analytics Style)
-            Row(
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: _buildStatCard(
-                    "05",
-                    "QUZZES",
-                    emeraldGreen,
-                    surfaceDark,
+                // Top Stats Row (Cyber Analytics Style)
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildStatCard(
+                        totalQuizzes.toString().padLeft(
+                          2,
+                          '0',
+                        ),
+                        "QUIZZES",
+                        emeraldGreen,
+                        surfaceDark,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _buildStatCard(
+                        "${avgScore.toStringAsFixed(1)}%",
+                        "AVG SCORE",
+                        const Color(
+                          0xFF3B82F6,
+                        ), // Neon Blue
+                        surfaceDark,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _buildTrophyCard(
+                        surfaceDark,
+                        emeraldGreen,
+                        avgScore >=
+                            80, // Show active trophy if score > 80%
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 40),
+
+                // Section Label
+                Text(
+                  "HISTORICAL DATA NODES",
+                  style: TextStyle(
+                    color: emeraldGreen.withOpacity(0.7),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 2,
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _buildStatCard(
-                    "82%",
-                    "AVG SCORE",
-                    const Color(0xFF3B82F6), // Neon Blue
-                    surfaceDark,
+                const SizedBox(height: 16),
+
+                // Quiz List Container (Slate Surface)
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: surfaceDark,
+                    borderRadius: BorderRadius.circular(28),
+                    border: Border.all(
+                      color: Colors.white.withOpacity(0.05),
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(
+                          0.2,
+                        ),
+                        blurRadius: 15,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    children: results.asMap().entries.map((
+                      entry,
+                    ) {
+                      int idx = entry.key;
+                      var res = entry.value;
+
+                      // Individual Percent Calculation
+                      int tMarks = res['total_marks'] ?? 0;
+                      int mMarks = res['max_marks'] ?? 10;
+                      int pct = ((tMarks / mMarks) * 100)
+                          .toInt();
+
+                      return Column(
+                        children: [
+                          _buildQuizItem(
+                            res['quiz_title'] ??
+                                "Untitled Quiz",
+                            "${res['subject'] ?? 'General'} · ${res['submission_time'].toString().substring(0, 10)}",
+                            "$tMarks/$mMarks",
+                            "$pct%",
+                            pct >= 75
+                                ? emeraldGreen
+                                : (pct >= 40
+                                      ? Colors.orange
+                                      : Colors.redAccent),
+                          ),
+                          if (idx != results.length - 1)
+                            _buildDivider(),
+                        ],
+                      );
+                    }).toList(),
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _buildTrophyCard(
-                    surfaceDark,
-                    emeraldGreen,
-                  ),
-                ),
+                const SizedBox(height: 30),
               ],
             ),
-            const SizedBox(height: 40),
-
-            // Section Label
-            Text(
-              "HISTORICAL DATA NODES",
-              style: TextStyle(
-                color: emeraldGreen.withOpacity(0.7),
-                fontSize: 11,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 2,
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // Container for Quiz List (Slate Surface)
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: surfaceDark,
-                borderRadius: BorderRadius.circular(28),
-                border: Border.all(
-                  color: Colors.white.withOpacity(0.05),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.2),
-                    blurRadius: 15,
-                    offset: const Offset(0, 8),
-                  ),
-                ],
-              ),
-              child: Column(
-                children: [
-                  _buildQuizItem(
-                    "Chapter 5 Review",
-                    "Science · 04/04/26",
-                    "8/10",
-                    "80%",
-                    emeraldGreen,
-                  ),
-                  _buildDivider(),
-                  _buildQuizItem(
-                    "Math Pop Quiz",
-                    "Calculus · 02/04/26",
-                    "9/10",
-                    "90%",
-                    const Color(0xFF3B82F6),
-                  ),
-                  _buildDivider(),
-                  _buildQuizItem(
-                    "History Dates",
-                    "WWII Module · 30/03/26",
-                    "7/10",
-                    "70%",
-                    const Color(0xFFF59E0B), // Amber
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 30),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
+
+  // --- HELPER UI METHODS ---
 
   Widget _buildStatCard(
     String value,
@@ -167,7 +243,7 @@ class MyProgressScreen extends StatelessWidget {
           Text(
             value,
             style: TextStyle(
-              fontSize: 28,
+              fontSize: 26,
               fontWeight: FontWeight.w900,
               color: color,
               shadows: [
@@ -182,7 +258,7 @@ class MyProgressScreen extends StatelessWidget {
           Text(
             label,
             style: const TextStyle(
-              fontSize: 10,
+              fontSize: 9,
               color: Colors.white38,
               fontWeight: FontWeight.w900,
               letterSpacing: 1,
@@ -193,28 +269,40 @@ class MyProgressScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildTrophyCard(Color surface, Color emerald) {
+  Widget _buildTrophyCard(
+    Color surface,
+    Color emerald,
+    bool isActive,
+  ) {
     return Container(
       height: 110,
       decoration: BoxDecoration(
         color: surface,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: emerald.withOpacity(0.2)),
+        border: Border.all(
+          color: isActive
+              ? emerald.withOpacity(0.2)
+              : Colors.white10,
+        ),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(
-            Icons.emoji_events_rounded,
-            color: emerald,
+            isActive
+                ? Icons.emoji_events_rounded
+                : Icons.lock_outline_rounded,
+            color: isActive ? emerald : Colors.white10,
             size: 30,
           ),
           const SizedBox(height: 6),
-          const Text(
-            "TOP 10%",
+          Text(
+            isActive ? "ELITE" : "LOCKED",
             style: TextStyle(
-              fontSize: 10,
-              color: Colors.white70,
+              fontSize: 9,
+              color: isActive
+                  ? Colors.white70
+                  : Colors.white10,
               fontWeight: FontWeight.w900,
               letterSpacing: 1,
             ),
@@ -235,7 +323,6 @@ class MyProgressScreen extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
-          // Score badge
           Container(
             height: 48,
             width: 48,
@@ -252,13 +339,12 @@ class MyProgressScreen extends StatelessWidget {
                 style: TextStyle(
                   color: color,
                   fontWeight: FontWeight.bold,
-                  fontSize: 13,
+                  fontSize: 12,
                 ),
               ),
             ),
           ),
           const SizedBox(width: 16),
-          // Info
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -270,19 +356,20 @@ class MyProgressScreen extends StatelessWidget {
                     fontSize: 15,
                     color: Colors.white,
                   ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
                 Text(
                   sub,
                   style: const TextStyle(
-                    fontSize: 12,
+                    fontSize: 11,
                     color: Colors.white30,
                   ),
                 ),
               ],
             ),
           ),
-          // Percentage
           Text(
             pct,
             style: TextStyle(
@@ -297,11 +384,48 @@ class MyProgressScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildDivider() {
-    return Divider(
-      height: 32,
-      thickness: 1,
-      color: Colors.white.withOpacity(0.03),
+  Widget _buildDivider() => Divider(
+    height: 32,
+    thickness: 1,
+    color: Colors.white.withOpacity(0.03),
+  );
+
+  Widget _buildEmptyState(
+    Color bg,
+    Color surface,
+    Color emerald,
+  ) {
+    return Scaffold(
+      backgroundColor: bg,
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.analytics_outlined,
+              size: 80,
+              color: emerald.withOpacity(0.1),
+            ),
+            const SizedBox(height: 20),
+            const Text(
+              "NO ARCHIVED DATA",
+              style: TextStyle(
+                color: Colors.white24,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 2,
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              "Results will sync once host publishes evaluation.",
+              style: TextStyle(
+                color: Colors.white10,
+                fontSize: 12,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

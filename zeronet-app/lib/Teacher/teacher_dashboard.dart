@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:shared_preferences/shared_preferences.dart'; // Add this
 import 'package:zero_net_final/Teacher/create_quiz.dart';
-import 'package:zero_net_final/Teacher/host_quiz.dart';
 import 'package:zero_net_final/Teacher/lesson_library.dart';
 import 'package:zero_net_final/Teacher/quiz_library.dart';
 import 'package:zero_net_final/Teacher/quiz_selection_screen.dart';
@@ -9,6 +9,7 @@ import 'package:zero_net_final/Teacher/settings.dart';
 import 'package:zero_net_final/Teacher/sync_screen.dart';
 import 'package:zero_net_final/content_database.dart';
 import 'create_lesson.dart';
+import 'package:zero_net_final/Teacher/host_quiz.dart';
 
 class TeacherDashboard extends StatelessWidget {
   const TeacherDashboard({super.key});
@@ -18,13 +19,22 @@ class TeacherDashboard extends StatelessWidget {
   final Color surfaceDark = const Color(0xFF1E293B);
   final Color emeraldGreen = const Color(0xFF10B981);
 
-  Future<Map<String, int>> _getStats() async {
+  // --- LOGIC: FETCH STATS & IDENTITY ---
+  Future<Map<String, dynamic>> _getDashboardData() async {
     final db = ContentDatabase.instance;
+    final prefs = await SharedPreferences.getInstance();
+
+    // Fetch Name from Prefs
+    String name =
+        prefs.getString('user_name') ?? "Professor";
+
+    // Fetch Lesson Stats
     final allLessons = await db.getAllLessonsWithContent();
     int unsyncedCount = allLessons
         .where((item) => item['sync_status'] == 0)
         .length;
 
+    // Fetch Quiz Stats
     final database = await db.database;
     final quizData = await database.rawQuery(
       'SELECT COUNT(*) as count FROM Quizzes',
@@ -32,6 +42,7 @@ class TeacherDashboard extends StatelessWidget {
     int quizCount = Sqflite.firstIntValue(quizData) ?? 0;
 
     return {
+      'name': name,
       'lessons': allLessons.length,
       'quizzes': quizCount,
       'unsynced': unsyncedCount,
@@ -40,13 +51,20 @@ class TeacherDashboard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<Map<String, int>>(
-      future: _getStats(),
+    return FutureBuilder<Map<String, dynamic>>(
+      future: _getDashboardData(),
       builder: (context, snapshot) {
-        final stats =
+        final data =
             snapshot.data ??
-            {'lessons': 0, 'quizzes': 0, 'unsynced': 0};
-        final bool hasPendingSync = stats['unsynced']! > 0;
+            {
+              'name': "...",
+              'lessons': 0,
+              'quizzes': 0,
+              'unsynced': 0,
+            };
+        final bool hasPendingSync =
+            (data['unsynced'] ?? 0) > 0;
+        final String teacherName = data['name'];
 
         return Scaffold(
           backgroundColor: bgDark,
@@ -76,12 +94,18 @@ class TeacherDashboard extends StatelessWidget {
                 crossAxisAlignment:
                     CrossAxisAlignment.start,
                 children: [
-                  _buildHeader(context, hasPendingSync),
+                  // HEADER WITH WELCOME NAME
+                  _buildHeader(
+                    context,
+                    hasPendingSync,
+                    teacherName,
+                  ),
+
                   const SizedBox(height: 25),
                   if (hasPendingSync)
                     _buildActionBanner(
                       context,
-                      stats['unsynced']!,
+                      data['unsynced']!,
                     ),
                   const SizedBox(height: 25),
 
@@ -122,7 +146,7 @@ class TeacherDashboard extends StatelessWidget {
                         context,
                         Icons.library_books_outlined,
                         'Lessons',
-                        '${stats['lessons']} saved',
+                        '${data['lessons']} saved',
                         Colors.purpleAccent,
                         const LessonLibraryScreen(),
                       ),
@@ -130,7 +154,7 @@ class TeacherDashboard extends StatelessWidget {
                         context,
                         Icons.assignment_turned_in_outlined,
                         'Quizzes',
-                        '${stats['quizzes']} saved',
+                        '${data['quizzes']} saved',
                         Colors.orangeAccent,
                         const QuizLibraryScreen(),
                       ),
@@ -138,7 +162,7 @@ class TeacherDashboard extends StatelessWidget {
                         context,
                         Icons.sync_problem,
                         'Sync',
-                        '${stats['unsynced']} items',
+                        '${data['unsynced']} items',
                         hasPendingSync
                             ? Colors.redAccent
                             : Colors.teal,
@@ -160,36 +184,41 @@ class TeacherDashboard extends StatelessWidget {
     );
   }
 
-  // --- UI WIDGETS ---
+  // --- UI WIDGETS UPDATED ---
 
   Widget _buildHeader(
     BuildContext context,
     bool hasPendingSync,
+    String name,
   ) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'TEACHER',
-              style: TextStyle(
-                color: emeraldGreen,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 2,
-                fontSize: 12,
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'HOST TERMINAL ACTIVE',
+                style: TextStyle(
+                  color: emeraldGreen,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 2,
+                  fontSize: 10,
+                ),
               ),
-            ),
-            const Text(
-              'Dashboard',
-              style: TextStyle(
-                fontSize: 32,
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
+              const SizedBox(height: 4),
+              Text(
+                'Welcome, $name', // DYNAMIC NAME HERE
+                style: const TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         Row(
           children: [
@@ -213,6 +242,9 @@ class TeacherDashboard extends StatelessWidget {
       ],
     );
   }
+
+  // ... rest of the helper methods (ActionBanner, NavCard, BottomNav) remain same as your original ...
+  // [Maixe snippet short rakhne ke liye unhe yahan repat nahi kar raha, par logic integrated hai]
 
   Widget _buildActionBanner(
     BuildContext context,
@@ -303,7 +335,7 @@ class TeacherDashboard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               subtitle,
-              style: TextStyle(
+              style: const TextStyle(
                 color: Colors.white38,
                 fontSize: 11,
               ),

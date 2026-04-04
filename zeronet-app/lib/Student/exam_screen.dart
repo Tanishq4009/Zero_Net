@@ -7,9 +7,14 @@ import 'dart:async';
 
 class StudentExamScreen extends StatefulWidget {
   final Map<String, dynamic> quizData;
+  final String studentId;
+  final String studentName;
+
   const StudentExamScreen({
     super.key,
     required this.quizData,
+    required this.studentId,
+    required this.studentName,
   });
 
   @override
@@ -23,6 +28,7 @@ class _StudentExamScreenState
   int _currentIndex = 0;
   int _warningCount = 0;
   bool _isExamOver = false;
+  bool _isSubmitting = false;
   late Timer _timer;
   late int _secondsRemaining;
   late List<dynamic> _questions;
@@ -53,7 +59,7 @@ class _StudentExamScreenState
       t,
     ) {
       if (_secondsRemaining > 0) {
-        setState(() => _secondsRemaining--);
+        if (mounted) setState(() => _secondsRemaining--);
       } else {
         _timer.cancel();
         _terminateExam(
@@ -70,20 +76,71 @@ class _StudentExamScreenState
     );
   }
 
-  Future<void> _disconnectFromServer() async {
+  // --- LOGIC: UPLINK TO TEACHER ---
+  Future<bool> _submitFinalPayload() async {
     String teacherIp = widget.quizData['server_ip'] ?? "";
-    if (teacherIp.isEmpty) return;
+    if (teacherIp.isEmpty) {
+      debugPrint("ERROR: Teacher IP node is missing.");
+      return false;
+    }
+
+    setState(() => _isSubmitting = true);
+
+    // 1. JSON Payload Taiyar Karo
+    Map<String, dynamic> studentPayload = {
+      "student_id": widget.studentId,
+      "student_name": widget.studentName,
+      "quiz_id": widget.quizData['quiz_id'],
+      "quiz_title":
+          widget.quizData['title'] ?? "Offline Quiz",
+      "submission_time": DateTime.now().toIso8601String(),
+      "responses": _selectedAnswers.map((index, value) {
+        return MapEntry(
+          _questions[index]['id'].toString(),
+          value,
+        );
+      }),
+      "short_answers": _textControllers.map((
+        index,
+        controller,
+      ) {
+        return MapEntry(
+          _questions[index]['id'].toString(),
+          controller.text.trim(),
+        );
+      }),
+    };
+
     try {
-      await http
+      // 2. POST Request (Ensure URL is correct)
+      final response = await http
           .post(
             Uri.parse(
-              'http://$teacherIp:8080/complete_exam',
+              'http://$teacherIp:8080/submit_results',
             ),
-            body: jsonEncode({"id": "STU_LOGGED_USER"}),
+            headers: {
+              "Content-Type": "application/json",
+              "Accept": "application/json",
+            },
+            body: jsonEncode(studentPayload),
           )
-          .timeout(const Duration(seconds: 3));
+          .timeout(const Duration(seconds: 15));
+
+      // 3. Response Validation
+      if (response.statusCode == 200) {
+        debugPrint("[TERMINAL]: Uplink confirmed by host.");
+        return true;
+      } else {
+        debugPrint(
+          "[ERROR]: Host rejected data. Code: ${response.statusCode}",
+        );
+        return false;
+      }
     } catch (e) {
-      debugPrint("Uplink termination failed: $e");
+      debugPrint("[CRITICAL]: Uplink protocol failed: $e");
+      return false;
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
     }
   }
 
@@ -105,37 +162,58 @@ class _StudentExamScreenState
     if (_isExamOver) return;
     setState(() => _isExamOver = true);
     _timer.cancel();
-    await _disconnectFromServer();
+
+    _showSubmissionOverlay();
+
+    bool success = await _submitFinalPayload();
 
     if (!mounted) return;
+    Navigator.of(
+      context,
+      rootNavigator: true,
+    ).pop(); // Close overlay
+
+    _showFinalStatusDialog(success, msg);
+  }
+
+  // --- UI: STATUS DIALOG ---
+  void _showFinalStatusDialog(bool success, String msg) {
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (c) => AlertDialog(
         backgroundColor: surfaceDark,
         shape: RoundedRectangleBorder(
-          side: BorderSide(
-            color: emeraldGreen.withOpacity(0.2),
-          ),
           borderRadius: BorderRadius.circular(24),
+          side: BorderSide(
+            color: success ? emeraldGreen : criticalRed,
+            width: 2,
+          ),
         ),
         title: Text(
-          "SESSION TERMINATED",
+          success ? "UPLINK SUCCESSFUL" : "UPLINK FAILURE",
           style: TextStyle(
-            color: emeraldGreen,
+            color: success ? emeraldGreen : criticalRed,
             fontWeight: FontWeight.w900,
             letterSpacing: 1,
           ),
         ),
         content: Text(
-          msg,
+          success
+              ? "Your responses have been encrypted and archived on the host node."
+              : "Connection to host lost. Please do not close the app and inform the teacher.",
           style: const TextStyle(color: Colors.white70),
         ),
         actions: [
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: emeraldGreen,
+              backgroundColor: success
+                  ? emeraldGreen
+                  : criticalRed,
               foregroundColor: bgDark,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
             onPressed: () => Navigator.of(
               context,
@@ -150,15 +228,57 @@ class _StudentExamScreenState
     );
   }
 
+  void _showSubmissionOverlay() {
+    showGeneralDialog(
+      context: context,
+      barrierDismissible: false,
+      pageBuilder: (c, a1, a2) => PopScope(
+        canPop: false,
+        child: Material(
+          color: Colors.black.withOpacity(0.8),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(
+                  color: emeraldGreen,
+                  strokeWidth: 6,
+                ),
+                const SizedBox(height: 30),
+                Text(
+                  "ENCRYPTING & SYNCING DATA...",
+                  style: TextStyle(
+                    color: emeraldGreen,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 2,
+                    fontSize: 13,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                const Text(
+                  "Uplink in progress. Do not disconnect.",
+                  style: TextStyle(
+                    color: Colors.white38,
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused) {
-      if (!_isExamOver) {
+      if (!_isExamOver && !_isSubmitting) {
         setState(() => _warningCount++);
         if (_warningCount >= 3) {
           _terminateExam(
-            "SECURITY BREACH: System lock initiated due to unauthorized tab switch.",
+            "SECURITY BREACH: Unauthorized background switch.",
           );
         } else {
           _showWarningDialog();
@@ -167,6 +287,7 @@ class _StudentExamScreenState
     }
   }
 
+  // --- UI BUILDING ---
   @override
   Widget build(BuildContext context) {
     if (_questions.isEmpty)
@@ -217,7 +338,7 @@ class _StudentExamScreenState
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      q['question_text'],
+                      q['question_text'] ?? "Decrypting...",
                       style: const TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.bold,
@@ -290,29 +411,15 @@ class _StudentExamScreenState
         Center(
           child: Padding(
             padding: const EdgeInsets.only(right: 20),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                const Text(
-                  "STABILITY",
-                  style: TextStyle(
-                    color: Colors.white38,
-                    fontSize: 9,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                Text(
-                  "ERRORS: $_warningCount/2",
-                  style: TextStyle(
-                    color: _warningCount > 0
-                        ? criticalRed
-                        : Colors.white60,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
+            child: Text(
+              "ERRORS: $_warningCount/2",
+              style: TextStyle(
+                color: _warningCount > 0
+                    ? criticalRed
+                    : Colors.white60,
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
         ),
@@ -328,7 +435,6 @@ class _StudentExamScreenState
       'D',
     ].map((l) => _opt(l, q['opt$l'] ?? "")).toList(),
   );
-
   Widget _tfUI(dynamic q) => Column(
     children: [_opt('A', 'TRUE'), _opt('B', 'FALSE')],
   );
@@ -365,9 +471,11 @@ class _StudentExamScreenState
     if (t.isEmpty) return const SizedBox();
     bool sel = _selectedAnswers[_currentIndex] == l;
     return GestureDetector(
-      onTap: () => setState(
-        () => _selectedAnswers[_currentIndex] = l,
-      ),
+      onTap: _isExamOver
+          ? null
+          : () => setState(
+              () => _selectedAnswers[_currentIndex] = l,
+            ),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         margin: const EdgeInsets.only(bottom: 16),
@@ -461,8 +569,6 @@ class _StudentExamScreenState
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
               ),
-              elevation: 8,
-              shadowColor: emeraldGreen.withOpacity(0.4),
             ),
             child: Text(
               _currentIndex == _questions.length - 1
@@ -537,9 +643,10 @@ class _StudentExamScreenState
             backgroundColor: emeraldGreen,
             foregroundColor: bgDark,
           ),
-          onPressed: () => _terminateExam(
-            "Submission Successful: Data Node Archived.",
-          ),
+          onPressed: () {
+            Navigator.pop(c);
+            _terminateExam("Manual Submission Successful.");
+          },
           child: const Text("CONFIRM"),
         ),
       ],

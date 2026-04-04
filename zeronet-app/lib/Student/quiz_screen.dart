@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:app_settings/app_settings.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zero_net_final/Student/exam_screen.dart';
 
 class JoinQuizScreen extends StatefulWidget {
@@ -25,10 +26,25 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
   bool isRegistered = false;
   bool isSyncing = false;
 
-  final TextEditingController _nameController =
-      TextEditingController();
-  final TextEditingController _idController =
-      TextEditingController();
+  // Identity from SharedPreferences
+  String savedName = "Loading...";
+  String savedId = "---";
+
+  @override
+  void initState() {
+    super.initState();
+    _loadIdentity();
+  }
+
+  // --- LOGIC: LOAD IDENTITY ---
+  Future<void> _loadIdentity() async {
+    final prefs = await SharedPreferences.getInstance();
+    setState(() {
+      savedName =
+          prefs.getString('user_name') ?? "Unknown Student";
+      savedId = prefs.getString('user_id') ?? "NO_ID";
+    });
+  }
 
   // --- NOTIFICATION HELPER ---
   void _notify(String msg, {bool error = false}) {
@@ -54,17 +70,8 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
     );
   }
 
-  // --- 1. SCAN LOGIC (UNCHANGED) ---
+  // --- 1. SCAN LOGIC ---
   void _openScanner() async {
-    if (_nameController.text.trim().isEmpty ||
-        _idController.text.trim().isEmpty) {
-      _notify(
-        "Please enter your Identity first",
-        error: true,
-      );
-      return;
-    }
-
     final String? code = await Navigator.push(
       context,
       MaterialPageRoute(
@@ -88,7 +95,7 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
     }
   }
 
-  // --- 2. REGISTER LOGIC (UNCHANGED) ---
+  // --- 2. REGISTER LOGIC ---
   Future<void> _registerStudent() async {
     if (lastScannedIp == null) return;
     _notify("Establishing secure uplink...");
@@ -101,8 +108,8 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
             ),
             headers: {"Content-Type": "application/json"},
             body: jsonEncode({
-              "name": _nameController.text.trim(),
-              "id": _idController.text.trim(),
+              "name": savedName,
+              "id": savedId,
             }),
           )
           .timeout(const Duration(seconds: 10));
@@ -119,7 +126,7 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
     }
   }
 
-  // --- 3. SYNC & START LOGIC (UNCHANGED) ---
+  // --- 3. SYNC & START LOGIC ---
   Future<void> _syncQuiz() async {
     setState(() => isSyncing = true);
 
@@ -146,11 +153,16 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
       if (res.statusCode == 200) {
         var data = jsonDecode(res.body);
         if (!mounted) return;
+
+        // Passing savedName and savedId to Exam Screen
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
-            builder: (c) =>
-                StudentExamScreen(quizData: data),
+            builder: (c) => StudentExamScreen(
+              quizData: data,
+              studentId: savedId,
+              studentName: savedName,
+            ),
           ),
         );
       } else {
@@ -245,7 +257,7 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
               color: Colors.white10,
             ),
             const Text(
-              "Initialize connection in WiFi settings, then return to synchronize terminal.",
+              "Connect to this WiFi in settings, then return to synchronize.",
               style: TextStyle(
                 fontSize: 12,
                 color: Colors.white60,
@@ -296,40 +308,31 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
               padding: const EdgeInsets.all(30),
               child: Column(
                 children: [
+                  // IDENTITY NODE CARD
+                  _buildIdentityNode(),
+                  const SizedBox(height: 40),
+
                   if (!isRegistered) ...[
                     _buildStepInfo(
                       "01",
-                      "IDENTITY VERIFICATION",
+                      "ESTABLISH HANDSHAKE",
                     ),
-                    const SizedBox(height: 20),
-                    _modernField(
-                      _nameController,
-                      "User Full Name",
-                      Icons.person_rounded,
-                    ),
-                    const SizedBox(height: 15),
-                    _modernField(
-                      _idController,
-                      "Node ID / Roll No",
-                      Icons.qr_code_2_rounded,
+                  ] else ...[
+                    _buildStepInfo(
+                      "✓",
+                      "HANDSHAKE VERIFIED",
                     ),
                     const SizedBox(height: 40),
                     _buildStepInfo(
                       "02",
-                      "SERVER HANDSHAKE",
-                    ),
-                  ] else ...[
-                    _buildStepInfo("✓", "IDENTITY SECURED"),
-                    const SizedBox(height: 40),
-                    _buildStepInfo(
-                      "03",
                       "TERMINAL SYNCHRONIZATION",
                     ),
                   ],
+
                   const SizedBox(height: 25),
                   _actionButton(
                     label: isRegistered
-                        ? "AUTHENTICATED"
+                        ? "LINK ESTABLISHED"
                         : "INITIALIZE SCAN",
                     icon: isRegistered
                         ? Icons.verified_user_rounded
@@ -341,11 +344,12 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
                         ? emeraldGreen
                         : const Color(0xFF3B82F6),
                   ),
+
                   if (isRegistered) ...[
                     const SizedBox(height: 20),
                     _actionButton(
                       label: isSyncing
-                          ? "FETCHING PROTOCOLS..."
+                          ? "SYNCING..."
                           : "LAUNCH EXAMINATION",
                       icon: Icons.power_rounded,
                       onPressed: isSyncing
@@ -356,6 +360,62 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
                   ],
                 ],
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildIdentityNode() {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: surfaceDark,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: Colors.white.withOpacity(0.05),
+        ),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            backgroundColor: emeraldGreen.withOpacity(0.1),
+            child: Icon(
+              Icons.person_outline_rounded,
+              color: emeraldGreen,
+            ),
+          ),
+          const SizedBox(width: 15),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  "ACTIVE NODE",
+                  style: TextStyle(
+                    color: emeraldGreen,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.5,
+                  ),
+                ),
+                Text(
+                  savedName,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                ),
+                Text(
+                  "ID: $savedId",
+                  style: TextStyle(
+                    color: textSecondary,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -410,7 +470,7 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
           ),
           const SizedBox(height: 8),
           const Text(
-            "Connect to host terminal to initialize.",
+            "Secure link via host terminal QR.",
             style: TextStyle(
               color: Colors.white38,
               fontSize: 14,
@@ -458,39 +518,6 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
     );
   }
 
-  Widget _modernField(
-    TextEditingController ctrl,
-    String hint,
-    IconData icon,
-  ) {
-    return Container(
-      decoration: BoxDecoration(
-        color: surfaceDark,
-        borderRadius: BorderRadius.circular(0),
-        border: Border.all(
-          color: Colors.white.withOpacity(0.05),
-        ),
-      ),
-      child: TextField(
-        controller: ctrl,
-        style: const TextStyle(color: Colors.white),
-        decoration: InputDecoration(
-          hintText: hint,
-          hintStyle: const TextStyle(color: Colors.white24),
-          prefixIcon: Icon(
-            icon,
-            color: emeraldGreen,
-            size: 20,
-          ),
-          border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(
-            vertical: 20,
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _actionButton({
     required String label,
     required IconData icon,
@@ -533,7 +560,7 @@ class _JoinQuizScreenState extends State<JoinQuizScreen> {
   }
 }
 
-// --- SCANNER OVERLAY SCREEN ---
+// --- SCANNER OVERLAY SCREEN (UNCHANGED) ---
 class QRScannerOverlay extends StatelessWidget {
   const QRScannerOverlay({super.key});
 

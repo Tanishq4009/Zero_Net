@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart'; // Add this
 import 'package:zero_net_final/Student/lesson_library.dart';
 import 'package:zero_net_final/Student/my_progress.dart';
 import 'package:zero_net_final/Student/quiz_screen.dart';
 import 'package:zero_net_final/Student/sync_status.dart';
+import 'package:zero_net_final/content_database.dart';
+import 'package:zero_net_final/result_database.dart';
 
 class StudentDashboard extends StatelessWidget {
   const StudentDashboard({super.key});
@@ -12,78 +15,133 @@ class StudentDashboard extends StatelessWidget {
   final Color surfaceDark = const Color(0xFF1E293B);
   final Color emeraldGreen = const Color(0xFF10B981);
 
+  // --- LOGIC: FETCH STUDENT STATS & IDENTITY ---
+  Future<Map<String, dynamic>> _getDashboardData() async {
+    final prefs = await SharedPreferences.getInstance();
+    final contentDb = ContentDatabase.instance;
+    final resultDb = ResultDatabase.instance;
+
+    // 1. Fetch Identity
+    String name = prefs.getString('user_name') ?? "Student";
+    String id = prefs.getString('user_id') ?? "";
+
+    // 2. Fetch Lesson Count
+    final lessons = await contentDb
+        .getAllLessonsWithContent();
+    int lessonCount = lessons.length;
+
+    // 3. Fetch Quiz Stats (Efficiency)
+    final results = await resultDb.getPublishedResults(id);
+    double efficiency = 0;
+    if (results.isNotEmpty) {
+      int totalScored = results.fold(
+        0,
+        (sum, item) => sum + (item['total_marks'] as int),
+      );
+      int totalPossible = results.fold(
+        0,
+        (sum, item) => sum + (item['max_marks'] as int),
+      );
+      efficiency = totalPossible == 0
+          ? 0
+          : (totalScored / totalPossible) * 100;
+    }
+
+    return {
+      'name': name,
+      'lessonCount': lessonCount,
+      'efficiency': efficiency.toStringAsFixed(0),
+      'quizCount': results.length,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: bgDark,
-      appBar: _buildAppBar(),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 1. Join Quiz Banner (The Main Uplink)
-            _buildJoinQuizBanner(context),
-            const SizedBox(height: 30),
+    return FutureBuilder<Map<String, dynamic>>(
+      future: _getDashboardData(),
+      builder: (context, snapshot) {
+        final data =
+            snapshot.data ??
+            {
+              'name': '...',
+              'lessonCount': 0,
+              'efficiency': '0',
+              'quizCount': 0,
+            };
 
-            _buildSectionLabel("SYSTEM MODULES"),
-            const SizedBox(height: 15),
-
-            // 2. Dashboard Grid (Terminal Nodes)
-            GridView.count(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisCount: 2,
-              crossAxisSpacing: 16,
-              mainAxisSpacing: 16,
-              childAspectRatio: 1.1,
+        return Scaffold(
+          backgroundColor: bgDark,
+          appBar: _buildAppBar(data['name']),
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildClickableCard(
-                  context,
-                  const LessonLibrary(),
-                  Icons.terminal_rounded,
-                  'View Lessons',
-                  '3 nodes available',
-                  Colors.blueAccent,
+                // 1. Join Quiz Banner
+                _buildJoinQuizBanner(context),
+                const SizedBox(height: 30),
+
+                _buildSectionLabel("SYSTEM MODULES"),
+                const SizedBox(height: 15),
+
+                // 2. Dashboard Grid (Terminal Nodes)
+                GridView.count(
+                  shrinkWrap: true,
+                  physics:
+                      const NeverScrollableScrollPhysics(),
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 16,
+                  mainAxisSpacing: 16,
+                  childAspectRatio: 1.1,
+                  children: [
+                    _buildClickableCard(
+                      context,
+                      const LessonLibrary(),
+                      Icons.terminal_rounded,
+                      'View Lessons',
+                      '${data['lessonCount']} nodes available',
+                      Colors.blueAccent,
+                    ),
+                    _buildClickableCard(
+                      context,
+                      const MyProgressScreen(),
+                      Icons.analytics_outlined,
+                      'My Progress',
+                      '${data['efficiency']}% efficiency',
+                      emeraldGreen,
+                    ),
+                    _buildClickableCard(
+                      context,
+                      const SyncStatusScreen(),
+                      Icons.sync_alt_rounded,
+                      'Sync Status',
+                      'Link secure ✓',
+                      const Color(0xFFF59E0B),
+                    ),
+                    _buildClickableCard(
+                      context,
+                      const LessonLibrary(), // Placeholder for Settings
+                      Icons.settings_suggest_rounded,
+                      'Settings',
+                      'System prefs',
+                      Colors.blueGrey,
+                    ),
+                  ],
                 ),
-                _buildClickableCard(
-                  context,
-                  const MyProgressScreen(),
-                  Icons.analytics_outlined,
-                  'My Progress',
-                  '82% efficiency',
-                  emeraldGreen,
-                ),
-                _buildClickableCard(
-                  context,
-                  const SyncStatusScreen(),
-                  Icons.sync_alt_rounded,
-                  'Sync Status',
-                  'Link secure ✓',
-                  const Color(0xFFF59E0B), // Amber
-                ),
-                _buildClickableCard(
-                  context,
-                  const LessonLibrary(), // Placeholder
-                  Icons.settings_suggest_rounded,
-                  'Settings',
-                  'System prefs',
-                  Colors.blueGrey,
-                ),
+                const SizedBox(height: 25),
+                _buildSecurityNotice(),
               ],
             ),
-            const SizedBox(height: 25),
-            _buildSecurityNotice(),
-          ],
-        ),
-      ),
-      bottomNavigationBar: _buildBottomNav(),
+          ),
+          bottomNavigationBar: _buildBottomNav(),
+        );
+      },
     );
   }
 
   // --- UI COMPONENTS ---
 
-  PreferredSizeWidget _buildAppBar() {
+  PreferredSizeWidget _buildAppBar(String name) {
     return AppBar(
       backgroundColor: bgDark,
       elevation: 0,
@@ -91,18 +149,19 @@ class StudentDashboard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            "STUDENT TERMINAL",
+            "STUDENT TERMINAL ACTIVE",
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 10,
               letterSpacing: 2,
               color: emeraldGreen,
               fontWeight: FontWeight.w900,
             ),
           ),
-          const Text(
-            "My Classroom",
-            style: TextStyle(
-              fontSize: 24,
+          const SizedBox(height: 2),
+          Text(
+            "Welcome, $name", // DYNAMIC NAME
+            style: const TextStyle(
+              fontSize: 22,
               fontWeight: FontWeight.bold,
               color: Colors.white,
             ),
@@ -139,11 +198,8 @@ class StudentDashboard extends StatelessWidget {
   Widget _buildJoinQuizBanner(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            const Color(0xFF2D4990),
-            const Color(0xFF1E293B),
-          ],
+        gradient: const LinearGradient(
+          colors: [Color(0xFF2D4990), Color(0xFF1E293B)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -189,12 +245,12 @@ class StudentDashboard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 20),
-                Expanded(
+                const Expanded(
                   child: Column(
                     crossAxisAlignment:
                         CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         "JOIN LIVE QUIZ",
                         style: TextStyle(
                           color: Colors.white,
@@ -206,9 +262,7 @@ class StudentDashboard extends StatelessWidget {
                       Text(
                         "Establish uplink to teacher's node",
                         style: TextStyle(
-                          color: Colors.white.withOpacity(
-                            0.6,
-                          ),
+                          color: Colors.white60,
                           fontSize: 13,
                         ),
                       ),
@@ -283,7 +337,7 @@ class StudentDashboard extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   subtitle,
-                  style: TextStyle(
+                  style: const TextStyle(
                     color: Colors.white38,
                     fontSize: 11,
                     fontWeight: FontWeight.w500,
